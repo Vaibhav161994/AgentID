@@ -5,10 +5,11 @@ Reference Python library for issuing and verifying **Agent Passports** and
 
 ## Install
 
-Not yet published. From the repository root:
+The package is not yet published to PyPI. From the repository root:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -e ./sdks/python
 ```
 

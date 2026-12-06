@@ -9,6 +9,12 @@ AgentID gives agents a local, verifiable identity and a way to delegate authorit
 that **narrows at every hop** — so a verifier can enforce least privilege
 locally, with no cloud IAM round-trip. Performance is not yet benchmarked.
 
+![AgentID identity and authorization ecosystem](docs/diagrams/agentid-ecosystem.svg)
+
+The diagram is a conceptual overview of how signed credentials move through MCP
+and A2A requests. See [ARCHITECTURE.md](ARCHITECTURE.md) for trust boundaries
+and [SPEC.md](SPEC.md) for the normative protocol.
+
 ## The problem
 
 As multi-agent systems and MCP tools scale, traditional cloud IAM breaks down:
@@ -33,13 +39,28 @@ and Macaroon-style capability attenuation:
 
 ## Quickstart (Python)
 
-The packages have not been published. Install them from this checkout into a
-virtual environment:
+The reference packages are currently distributed from this repository. In a
+clean environment, the first verification can be run with:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ./sdks/python -e ./middleware/mcp-python
+python -m pip install --upgrade pip
+python -m pip install -e ./sdks/python
+python examples/quickstart.py
+```
+
+The example prints one allowed read and one denied write:
+
+```text
+allowed: did:agentid:agent:worker -> tool:sql_read
+denied: AGENTID_CAPABILITY_DENIED
+```
+
+The MCP middleware is installed separately when securing an MCP server:
+
+```bash
+python -m pip install -e ./middleware/mcp-python
 ```
 
 ```python
@@ -140,10 +161,15 @@ AgentID/
 │   └── mcp-ts/                 # agentid-mcp (TypeScript)
 └── examples/
     ├── multi-agent-a2a/        # delegation chain attenuation demo
-    └── mcp-secured-server/     # MCP tool authorization demo
+    ├── mcp-secured-server/     # MCP tool authorization demo
+    └── visual-demo/           # interactive visual explainer
 ```
 
 ## Run the demos
+
+Explore the [interactive visual demo](examples/visual-demo/README.md) in a browser
+for the passport, delegation, and local-verification flow. It illustrates
+predefined outcomes; the examples below perform real cryptographic verification.
 
 ```bash
 # A2A delegation attenuation

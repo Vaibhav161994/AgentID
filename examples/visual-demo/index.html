@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentID Protocol Explorer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="eyebrow"><span class="pulse"></span> AGENTID · DRAFT PROTOCOL EXPLORER</div>
+    <h1>Identity that follows<br><em>the least-privilege path.</em></h1>
+    <p>See how an issuer signs an Agent Passport, an orchestrator narrows authority, and an MCP server verifies every request locally.</p>
+    <div class="hero-actions">
+      <button class="primary" data-action="play">▶ Play the flow</button>
+      <button class="ghost" data-action="reset">Reset</button>
+      <span class="status-chip">LOCAL VISUALIZATION · NO VERIFICATION</span>
+    </div>
+  </header>
+  <main>
+    <section class="flow-section" aria-labelledby="flow-title">
+      <div class="section-heading"><span class="section-kicker">01 / TRUST FLOW</span><h2 id="flow-title">One request. Five participants.</h2><p>Click a node to inspect the construct it represents.</p></div>
+      <div class="flow" id="flow">
+        <button class="node issuer active" data-node="issuer"><span class="node-icon">✦</span><strong>Issuer</strong><small>signs authority</small></button><span class="connector"><i></i></span>
+        <button class="node orchestrator" data-node="orchestrator"><span class="node-icon">◈</span><strong>Orchestrator</strong><small>delegates narrowly</small></button><span class="connector"><i></i></span>
+        <button class="node worker" data-node="worker"><span class="node-icon">◎</span><strong>Worker Agent</strong><small>requests a tool</small></button><span class="connector"><i></i></span>
+        <button class="node verifier" data-node="verifier"><span class="node-icon">⌁</span><strong>MCP Verifier</strong><small>checks locally</small></button><span class="connector"><i></i></span>
+        <button class="node tool" data-node="tool"><span class="node-icon">▣</span><strong>Tool Handler</strong><small>runs if allowed</small></button>
+      </div>
+      <div class="node-detail" id="node-detail"></div>
+    </section>
+    <section class="workspace" aria-labelledby="workspace-title">
+      <div class="section-heading"><span class="section-kicker">02 / CREDENTIAL LAB</span><h2 id="workspace-title">Inspect the constructs</h2><p>These cards represent the signed objects carried through the request.</p></div>
+      <div class="cards">
+        <article class="credential-card passport-card"><div class="card-top"><span class="label blue">SIGNED OBJECT</span><span class="valid">Ed25519 illustration</span></div><h3>Agent Passport</h3><p class="muted">A signed identity and capability grant.</p><dl><dt>sub</dt><dd>did:agentid:agent/<b>orchestrator-01</b></dd><dt>aud</dt><dd>mcp://tools.acme.internal</dd><dt>cap</dt><dd><span class="cap">tool:sql_read</span><span class="cap warning">tool:sql_write</span></dd><dt>exp</dt><dd>in 59 minutes</dd></dl><div class="fingerprint"><span>PUBLIC KEY FINGERPRINT</span><code>8f:3a:••:c1:72:••:a9</code></div></article>
+        <article class="credential-card chain-card"><div class="card-top"><span class="label purple">SIGNED CHAIN</span><span class="valid">EXAMPLE GRANT</span></div><h3>Delegation Chain</h3><p class="muted">Authority can narrow at every hop, never widen.</p><div class="chain-line"><span class="chain-dot root"></span><div><b>orchestrator-01</b><small>sql_read · sql_write</small></div></div><div class="chain-arrow">↓ signed narrower grant</div><div class="chain-line"><span class="chain-dot leaf"></span><div><b>worker-01</b><small class="purple-text">sql_read only</small></div></div><div class="caveat">⌁ caveat · tool_allowlist = [sql_read]</div></article>
+        <article class="credential-card verify-card"><div class="card-top"><span class="label green">VERIFICATION</span><span class="valid">ILLUSTRATIVE</span></div><h3>Verifier Decision</h3><p class="muted">No cloud IAM round-trip is required.</p><ul class="checks"><li><span>✓</span> Passport signature</li><li><span>✓</span> Audience and expiry</li><li><span>✓</span> Chain continuity</li><li><span>✓</span> Capability + caveat</li></ul><div class="decision allow"><strong>ALLOWED</strong><span>tool:sql_read</span></div></article>
+      </div>
+    </section>
+    <section class="scenario-section" aria-labelledby="scenario-title"><div class="section-heading"><span class="section-kicker">03 / SCENARIO SIMULATOR</span><h2 id="scenario-title">Same identity. Different request.</h2><p>Choose a scenario to see illustrative outcomes; no cryptographic verification runs here.</p></div><div class="scenario-layout"><div class="scenario-buttons" role="list"><button class="scenario active" data-scenario="allowed"><span class="scenario-dot green-dot"></span><span><b>Read an approved resource</b><small>worker → sql_read</small></span><strong>→</strong></button><button class="scenario" data-scenario="capability"><span class="scenario-dot red-dot"></span><span><b>Attempt an ungranted write</b><small>worker → sql_write</small></span><strong>→</strong></button><button class="scenario" data-scenario="tamper"><span class="scenario-dot red-dot"></span><span><b>Tamper with the passport</b><small>change sql_read → admin</small></span><strong>→</strong></button><button class="scenario" data-scenario="widen"><span class="scenario-dot red-dot"></span><span><b>Widen a delegation</b><small>worker tries to regain sql_write</small></span><strong>→</strong></button></div><div class="scenario-result" id="scenario-result"></div></div></section>
+    <section class="payload-section" aria-labelledby="payload-title"><div class="section-heading"><span class="section-kicker">04 / UNDER THE HOOD</span><h2 id="payload-title">What travels with the request?</h2><p>Illustrative fields only. See the <a href="https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md">draft specification</a> for the complete wire format.</p></div><div class="payload-grid"><pre id="payload-json"></pre><div class="legend"><div><span class="legend-dot blue-dot"></span><b>Passport</b><small>identity + root capabilities</small></div><div><span class="legend-dot purple-dot"></span><b>Delegation chain</b><small>signed attenuation + caveats</small></div><div><span class="legend-dot green-dot"></span><b>Verifier</b><small>fail-closed local decision</small></div><div class="warning-note">⚠ This is a visual explainer backed by deterministic demo states. Run the tested Python examples for live cryptographic verification.</div></div></div></section>
+  </main>
+  <footer><span>AGENTID · v0.1 DRAFT · EXPERIMENTAL</span><span>Built for understanding, not production authorization.</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>

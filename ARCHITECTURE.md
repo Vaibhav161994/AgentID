@@ -16,6 +16,11 @@ transports.
 
 ## Components
 
+![AgentID identity and authorization ecosystem](docs/diagrams/agentid-ecosystem.svg)
+
+The illustration above is a conceptual overview. The transport carries
+credentials, but only the local verifier makes the authorization decision.
+
 ```mermaid
 flowchart LR
     I[Issuer / Principal] -->|Ed25519 signs| P[Agent Passport]
