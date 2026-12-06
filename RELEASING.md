@@ -2,7 +2,7 @@
 
 This document describes how the reference packages are versioned and published.
 Publishing is **manual and gated**: nothing is uploaded to a registry until a
-maintainer pushes a version tag and approves the `release` environment.
+maintainer pushes a version tag and approves the registry-specific environments.
 
 ## Packages
 
@@ -19,11 +19,12 @@ All four packages share one version number so that a release is unambiguous.
 
 Before the first release, a maintainer must:
 
-1. **Create the `release` environment** in the repository settings and add
-   required reviewers. The workflow will not publish without approval.
-2. **Configure PyPI Trusted Publishing** for both `agentid-core` and
-   `agentid-mcp`, pointing at this repository and the `release` environment.
-   No PyPI API token is stored in the repository.
+1. **Create the `release-core` and `release-mcp` environments** in the
+   repository settings and add required reviewers. The workflow will not
+   publish without approval.
+2. **Configure PyPI Trusted Publishing** for `agentid-core` using
+   `release-core`, and for `agentid-mcp` using `release-mcp`, pointing at this
+   repository. No PyPI API token is stored in the repository.
 3. **Add an `NPM_TOKEN` secret** with publish rights for the `agentid-core` and
    `agentid-mcp` packages.
 4. **Confirm package ownership.** Registry availability checks are not proof of
@@ -56,7 +57,8 @@ Before the first release, a maintainer must:
    git push origin v0.1.0
    ```
 
-5. Approve the `release` environment when the workflow pauses for review.
+5. Approve the `release-core`, `release-mcp`, and npm `release` environments when
+   the workflow pauses for review.
 
 6. Verify the published artifacts:
 

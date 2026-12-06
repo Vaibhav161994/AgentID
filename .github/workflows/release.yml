@@ -81,12 +81,12 @@ jobs:
           name: npm-dist
           path: dist/npm/*.tgz
 
-  publish-python:
-    name: Publish to PyPI
+  publish-python-core:
+    name: Publish agentid-core to PyPI
     needs: build-python
     if: github.event_name == 'push' || inputs.dry-run == false
     runs-on: ubuntu-24.04
-    environment: release
+    environment: release-core
     permissions:
       id-token: write
     steps:
@@ -97,6 +97,25 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+          packages: dist/agentid_core-*.whl dist/agentid_core-*.tar.gz
+
+  publish-python-mcp:
+    name: Publish agentid-mcp to PyPI
+    needs: build-python
+    if: github.event_name == 'push' || inputs.dry-run == false
+    runs-on: ubuntu-24.04
+    environment: release-mcp
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          packages: dist/agentid_mcp-*.whl dist/agentid_mcp-*.tar.gz
 
   publish-npm:
     name: Publish to npm
@@ -127,7 +146,7 @@ jobs:
 
   github-release:
     name: Create GitHub release
-    needs: [publish-python, publish-npm]
+    needs: [publish-python-core, publish-python-mcp, publish-npm]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
