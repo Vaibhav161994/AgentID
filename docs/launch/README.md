@@ -62,7 +62,7 @@ shows a three-hop delegation chain and a rejected over-broad call.
 > proof-of-possession yet, and it has not been independently audited. The threat
 > model documents the gaps.
 >
-> Repo: <link> · Spec: <link> · Quickstart: <link>
+> Repo: https://github.com/Vaibhav161994/AgentID · Spec: https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md · Quickstart: https://github.com/Vaibhav161994/AgentID/blob/main/examples/quickstart.py
 >
 > I would especially like feedback from people running MCP servers in
 > production: does local capability attenuation solve a real problem for you, or
@@ -82,14 +82,14 @@ shows a three-hop delegation chain and a rejected over-broad call.
 5. It does not prevent prompt injection. It limits the blast radius: a
    compromised agent still cannot call a tool its chain never granted.
 6. Reference SDKs in Python and TypeScript, plus drop-in MCP middleware.
-   Draft spec, no audit yet. Feedback welcome: <link>
+   Draft spec, no audit yet. Feedback welcome: https://github.com/Vaibhav161994/AgentID/issues
 
 ## Pre-launch checklist
 
-- [ ] Confirm package ownership and publish `v0.1.0` to PyPI and npm.
-- [ ] Replace `<link>` placeholders with real URLs.
+- [x] Confirm package ownership and publish `v0.1.0` to PyPI and npm.
+- [x] Replace link placeholders with real URLs.
 - [ ] Record and commit the terminal cast.
-- [ ] Re-read [THREAT_MODEL.md](../../THREAT_MODEL.md) and confirm every claim in
+- [x] Re-read [THREAT_MODEL.md](../../THREAT_MODEL.md) and confirm every claim in
       the drafts is still accurate.
 - [ ] Share the spec privately with 10–15 MCP maintainers and AI security
       researchers before posting publicly.

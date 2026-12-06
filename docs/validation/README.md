@@ -70,6 +70,10 @@ Record every response here so the same issue is not re-litigated.
 | --- | --- | --- | --- | --- | --- |
 | _pending_ | | | | | |
 
+No external reviewer feedback has been collected yet. Do not mark this gate
+complete based on local tests alone; record reviewer identities and technical
+verdicts only after they have actually run or inspected the draft.
+
 ## Triage rules
 
 - **Protocol-breaking feedback** (wire format, verification order, attenuation
