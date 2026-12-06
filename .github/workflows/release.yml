@@ -59,6 +59,7 @@ jobs:
           npm ci
           npm test
           npm run build
+          mkdir -p ../../dist/npm
           npm pack --pack-destination ../../dist/npm
       - name: Build and pack agentid-mcp
         working-directory: middleware/mcp-ts
