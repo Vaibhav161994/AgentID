@@ -54,16 +54,67 @@ See [SPEC.md](SPEC.md) for the exact wire format and [THREAT_MODEL.md](THREAT_MO
 for limitations. MCP and A2A are transports and ecosystems that can carry these
 credentials; neither currently requires AgentID as a standard.
 
-## Quickstart (Python)
+## 30-second proof
 
-The reference packages are currently distributed from this repository. In a
-clean environment, the first verification can be run with:
+Install the published SDK, then issue a passport, attenuate it for a sub-agent,
+and verify an allowed call locally. The unauthorized `sql_write` call is blocked
+without a cloud round-trip:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e ./sdks/python
+pip install agentid-core
+# or, for the TypeScript SDK:
+npm install agentid-core
+```
+
+```python
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from agentid import AgentIDError, DelegationChain, Passport, verify_request
+
+key = Ed25519PrivateKey.generate()
+passport = Passport.issue(
+    issuer="did:agentid:org:acme",
+    subject="did:agentid:agent:orchestrator",
+    audience="mcp://tools.acme",
+    capabilities=["tool:sql_read", "tool:sql_write"],
+    private_key=key,
+)
+chain = DelegationChain.start(
+    parent=passport,
+    delegatee="did:agentid:agent:worker",
+    capabilities=["tool:sql_read"],
+    private_key=key,
+)
+resolve_key = lambda issuer: key.public_key()
+
+verify_request(
+    passport_token=passport.token,
+    resolve_key=resolve_key,
+    chain_header=chain.to_header(),
+    audience="mcp://tools.acme",
+    required_capability="tool:sql_read",
+    request_context={"tool": "sql_read"},
+)
+try:
+    verify_request(
+        passport_token=passport.token,
+        resolve_key=resolve_key,
+        chain_header=chain.to_header(),
+        audience="mcp://tools.acme",
+        required_capability="tool:sql_write",
+        request_context={"tool": "sql_write"},
+    )
+except AgentIDError as error:
+    print(error.code.value)  # AGENTID_CAPABILITY_DENIED
+```
+
+For the complete runnable demonstration, use [examples/quickstart.py](examples/quickstart.py).
+
+## Quickstart (Python)
+
+The published package can be installed in a clean environment with:
+
+```bash
+python -m pip install agentid-core
 python examples/quickstart.py
 ```
 
@@ -74,11 +125,8 @@ allowed: did:agentid:agent:worker -> tool:sql_read
 denied: AGENTID_CAPABILITY_DENIED
 ```
 
-On a clean macOS machine with a warm package cache, this sequence — create the
-virtual environment, install the SDK, and complete the first verification —
-measured **about 5 seconds**. A cold cache or a slower network will take longer.
-The measurement covers the commands above only; it is not a benchmark of
-verification latency.
+A cold cache or slower network will take longer. This is a usability observation,
+not a benchmark of verification latency.
 
 The MCP middleware is installed separately when securing an MCP server:
 
