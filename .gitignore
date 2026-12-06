@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Node / TypeScript
+node_modules/
+dist/
+dist-test/
+*.tsbuildinfo
+
+# Local planning (not part of the public release)
+PHASE1_PLAN.md
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.log

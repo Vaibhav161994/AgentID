@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install local packages and test/build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e './sdks/python[dev]' -e './middleware/mcp-python[dev]' build
+      - name: Test Python core
+        working-directory: sdks/python
+        run: python -m pytest tests
+      - name: Test Python middleware
+        working-directory: middleware/mcp-python
+        run: python -m pytest tests
+      - name: Run A2A demo
+        run: python examples/multi-agent-a2a/demo.py
+      - name: Build Python distributions
+        run: |
+          python -m build sdks/python --outdir sdks/python/dist
+          python -m build middleware/mcp-python --outdir middleware/mcp-python/dist
+
+  mcp-integration:
+    name: MCP integration Python 3.12
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install demo and test dependencies
+        run: |
+          python -m pip install -e './sdks/python' -e './middleware/mcp-python' -e './examples/mcp-secured-server[test]'
+      - name: Test real MCP calls
+        run: python -m pytest examples/mcp-secured-server/tests
+      - name: Run MCP demo
+        run: python examples/mcp-secured-server/client.py
+
+  typescript:
+    name: TypeScript Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: |
+            sdks/typescript/package-lock.json
+            middleware/mcp-ts/package-lock.json
+      - name: Install, test and build core
+        working-directory: sdks/typescript
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run build
+          npm pack --dry-run
+      - name: Install, test and build middleware
+        working-directory: middleware/mcp-ts
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run build
+          npm pack --dry-run

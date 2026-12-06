@@ -1,17 +1,182 @@
-# AgentID 🛡️
+# AgentID
+
 **Vendor-neutral cryptographic identity, attestation, and delegation for AI agents (MCP & A2A).**
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Spec: v0.1](https://img.shields.io/badge/spec-v0.1-informational.svg)](SPEC.md)
 
-## The Problem
-As multi-agent systems and tools built on Anthropic's **Model Context Protocol (MCP)** scale, traditional cloud IAM (AWS IAM, Azure Entra) breaks down. Static API keys leak, and multi-hop agent delegation has zero cryptographic boundaries. If a sub-agent is prompt-injected, it can execute destructive tool calls.
+AgentID gives agents a local, verifiable identity and a way to delegate authority
+that **narrows at every hop** — so a verifier can enforce least privilege
+locally, with no cloud IAM round-trip. Performance is not yet benchmarked.
 
-## The Solution
-**AgentID** provides lightweight, decentralized workload identity inspired by SPIFFE and Macaroon-style capability attenuation:
-- **Agent Passports (`X-Agent-Passport`):** Cryptographically signed Ed25519 JWTs issued locally at startup. No cloud dependencies.
-- **Delegation Chains (`X-Delegation-Chain`):** Multi-hop capability tokens that mathematically narrow permissions as tasks pass from user ➡️ orchestrator ➡️ sub-agent.
-- **Local MCP Middleware:** Verify agent identity and enforce tool-level guardrails locally in under 2ms.
+## The problem
+
+As multi-agent systems and MCP tools scale, traditional cloud IAM breaks down:
+
+- Static API keys leak and are over-scoped.
+- Multi-hop delegation has no cryptographic boundary.
+- A sub-agent may receive more tool authority than its task requires.
+- Cross-cloud enforcement is inconsistent at runtime.
+
+## The solution
+
+AgentID provides lightweight, decentralized workload identity inspired by SPIFFE
+and Macaroon-style capability attenuation:
+
+- **Agent Passports** (`X-Agent-Passport`): Ed25519-signed JWTs issued locally at
+  startup. No cloud dependency.
+- **Delegation Chains** (`X-Delegation-Chain`): signed multi-hop grants that
+  restrict capabilities as tasks pass from an issuer to an orchestrator and
+  sub-agent.
+- **Local MCP Middleware**: verify identity and enforce tool-level guardrails
+  locally, before the handler runs.
 
 ## Quickstart (Python)
+
+The packages have not been published. Install them from this checkout into a
+virtual environment:
+
 ```bash
-pip install agentid-mcp
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ./sdks/python -e ./middleware/mcp-python
+```
+
+```python
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from agentid import Passport, DelegationChain, Caveat, verify_request
+
+key = Ed25519PrivateKey.generate()
+
+# 1. Issue a passport.
+passport = Passport.issue(
+    issuer="did:agentid:org:acme",
+    subject="did:agentid:agent:orchestrator-01",
+    audience="mcp://tools.acme.internal",
+    capabilities=["tool:sql_read", "tool:sql_write"],
+    private_key=key,
+)
+
+# 2. Delegate a narrower grant.
+chain = DelegationChain.start(
+    parent=passport,
+    delegatee="did:agentid:agent:subagent-01",
+    capabilities=["tool:sql_read"],          # subset of the parent
+    private_key=key,  # demo only; use a distinct key per agent in real deployments
+    caveats=[Caveat("tool_allowlist", ["sql_read"])],
+)
+
+# 3. Verify locally.
+result = verify_request(
+    passport_token=passport.token,
+    resolve_key=lambda iss: key.public_key() if iss in {
+        "did:agentid:org:acme", "did:agentid:agent:orchestrator-01"
+    } else None,  # demo only; use a trusted issuer-to-key registry
+    chain_header=chain.to_header(),
+    audience="mcp://tools.acme.internal",
+    required_capability="tool:sql_read",
+    request_context={"tool": "sql_read"},
+)
+print(result.subject, result.capabilities)
+```
+
+## Quickstart (TypeScript)
+
+Build the local packages before installing the middleware:
+
+```bash
+cd sdks/typescript && npm ci && npm run build && cd ../..
+cd middleware/mcp-ts && npm ci && npm run build && cd ../..
+```
+
+```ts
+import { Passport, DelegationChain, verifyRequest, generateKeyPair } from "agentid-core";
+
+const { privateKey } = generateKeyPair();
+
+const passport = Passport.issue({
+  issuer: "did:agentid:org:acme",
+  subject: "did:agentid:agent:orchestrator-01",
+  audience: "mcp://tools.acme.internal",
+  capabilities: ["tool:sql_read", "tool:sql_write"],
+  privateKey,
+});
+
+const chain = DelegationChain.start(passport, {
+  delegatee: "did:agentid:agent:subagent-01",
+  capabilities: ["tool:sql_read"],
+  privateKey, // demo only; use a distinct key per agent in real deployments
+  caveats: [{ type: "tool_allowlist", value: ["sql_read"] }],
+});
+
+const result = verifyRequest({
+  passportToken: passport.token!,
+  resolveKey: (iss) => [
+    "did:agentid:org:acme", "did:agentid:agent:orchestrator-01",
+  ].includes(iss) ? privateKey : undefined, // demo only; use trusted public keys
+  chainHeader: chain.toHeader(),
+  audience: "mcp://tools.acme.internal",
+  requiredCapability: "tool:sql_read",
+  requestContext: { tool: "sql_read" },
+});
+```
+
+## Repository layout
+
+```text
+AgentID/
+├── README.md
+├── LICENSE
+├── CONTRIBUTING.md
+├── SPEC.md                     # v0.1 wire protocol & crypto spec
+├── sdks/
+│   ├── python/                 # agentid-core (Python)
+│   └── typescript/             # agentid-core (TypeScript)
+├── middleware/
+│   ├── mcp-python/             # agentid-mcp (Python)
+│   └── mcp-ts/                 # agentid-mcp (TypeScript)
+└── examples/
+    ├── multi-agent-a2a/        # delegation chain attenuation demo
+    └── mcp-secured-server/     # MCP tool authorization demo
+```
+
+## Run the demos
+
+```bash
+# A2A delegation attenuation
+cd sdks/python && pip install -e . && cd ../..
+python examples/multi-agent-a2a/demo.py
+
+# Real MCP stdio server and client (Python 3.10+)
+python3.12 -m venv examples/mcp-secured-server/.venv
+examples/mcp-secured-server/.venv/bin/python -m pip install -e ./sdks/python -e ./middleware/mcp-python -e './examples/mcp-secured-server[test]'
+examples/mcp-secured-server/.venv/bin/python examples/mcp-secured-server/client.py
+```
+
+## Development
+
+```bash
+# Python SDK
+cd sdks/python && python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]" && pytest
+
+# TypeScript SDK
+cd sdks/typescript && npm install && npm test
+
+# Python MCP middleware
+cd middleware/mcp-python && pip install -e ../../sdks/python -e ".[dev]" && pytest
+
+# TypeScript MCP middleware
+cd middleware/mcp-ts && npm install && npm install ../../sdks/typescript && npm test
+```
+
+## Status
+
+**Pre-release, not production-ready.** The v0.1 draft protocol, reference SDKs,
+and MCP authorization helpers are under active development. Keys in the examples
+are generated in memory; key distribution, revocation, replay prevention, and
+proof-of-possession for callers are not provided. A signed passport alone is a
+bearer credential: keep it confidential, use TLS for transport, and do not use
+these examples to guard production data. No independent security audit or
+latency benchmark has been completed. See [SPEC.md](SPEC.md) for protocol details
+and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
