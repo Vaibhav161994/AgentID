@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "Drop-in MCP middleware that verifies AgentID passports and enforces tool-level authorization.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vaibhav161994/AgentID.git",
+    "directory": "middleware/mcp-ts"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

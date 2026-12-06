@@ -25,8 +25,8 @@ Before the first release, a maintainer must:
 2. **Configure PyPI Trusted Publishing** for `agentid-core` using
    `release-core`, and for `agentid-mcp` using `release-mcp`, pointing at this
    repository. No PyPI API token is stored in the repository.
-3. **Add an `NPM_TOKEN` secret** with publish rights for the `agentid-core` and
-   `agentid-mcp` packages.
+3. **Add an `NPM_TOKEN` secret** with publish rights and 2FA bypass enabled for
+   the `agentid-core` and `agentid-mcp` packages.
 4. **Confirm package ownership.** Registry availability checks are not proof of
    ownership. Verify that the maintainer account can publish each name before
    tagging.
