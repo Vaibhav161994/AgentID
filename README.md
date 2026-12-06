@@ -128,6 +128,9 @@ AgentID/
 ├── README.md
 ├── LICENSE
 ├── CONTRIBUTING.md
+├── ARCHITECTURE.md             # high-level design and trust boundaries
+├── RUNTIME_CONSTRUCTS.md       # runtime and deployment checklist
+├── THREAT_MODEL.md             # security goals and limitations
 ├── SPEC.md                     # v0.1 wire protocol & crypto spec
 ├── sdks/
 │   ├── python/                 # agentid-core (Python)
@@ -179,4 +182,4 @@ proof-of-possession for callers are not provided. A signed passport alone is a
 bearer credential: keep it confidential, use TLS for transport, and do not use
 these examples to guard production data. No independent security audit or
 latency benchmark has been completed. See [SPEC.md](SPEC.md) for protocol details
-and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. See [ARCHITECTURE.md](ARCHITECTURE.md) for the HLD, [RUNTIME_CONSTRUCTS.md](RUNTIME_CONSTRUCTS.md) for deployment requirements, and [THREAT_MODEL.md](THREAT_MODEL.md) for security boundaries.
