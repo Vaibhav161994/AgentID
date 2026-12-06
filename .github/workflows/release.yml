@@ -1,0 +1,151 @@
+name: Release
+
+# Publishes the reference packages when a version tag is pushed.
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# Publishing is gated by the `release` environment, which should require manual
+# approval and hold the registry credentials. See RELEASING.md.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Build and validate artifacts without publishing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-python:
+    name: Build Python distributions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build
+      - name: Build agentid-core
+        run: python -m build sdks/python --outdir dist/python
+      - name: Build agentid-mcp
+        run: python -m build middleware/mcp-python --outdir dist/python
+      - name: Verify distributions
+        run: python -m pip install --upgrade twine && python -m twine check dist/python/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: dist/python/*
+
+  build-npm:
+    name: Build npm packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Build and pack agentid-core
+        working-directory: sdks/typescript
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npm pack --pack-destination ../../dist/npm
+      - name: Build and pack agentid-mcp
+        working-directory: middleware/mcp-ts
+        run: |
+          npm ci
+          npm test
+          npm run build
+          # The repository links agentid-core locally so CI works before the
+          # first publish. Rewrite it to a registry range for the tarball.
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.dependencies['agentid-core'] = '^' + pkg.version;
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+          npm pack --pack-destination ../../dist/npm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-dist
+          path: dist/npm/*.tgz
+
+  publish-python:
+    name: Publish to PyPI
+    needs: build-python
+    if: github.event_name == 'push' || inputs.dry-run == false
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+
+  publish-npm:
+    name: Publish to npm
+    needs: build-npm
+    if: github.event_name == 'push' || inputs.dry-run == false
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-dist
+          path: dist
+      - name: Publish agentid-core
+        run: npm publish dist/agentid-core-*.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish agentid-mcp
+        run: npm publish dist/agentid-mcp-*.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  github-release:
+    name: Create GitHub release
+    needs: [publish-python, publish-npm]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/python
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-dist
+          path: dist/npm
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            dist/python/* dist/npm/*.tgz

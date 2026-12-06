@@ -12,12 +12,13 @@ cd sdks/typescript && npm ci && npm run build && cd ../..
 cd middleware/mcp-ts && npm ci && npm run build
 ```
 
-For local development from this repo:
+For local development from this repo, build the core first so the middleware
+resolves it from the workspace:
 
 ```bash
+cd sdks/typescript && npm ci && npm run build && cd ../..
 cd middleware/mcp-ts
 npm install
-npm install ../../sdks/typescript   # link the local core SDK
 npm test
 ```
 

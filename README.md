@@ -57,6 +57,12 @@ allowed: did:agentid:agent:worker -> tool:sql_read
 denied: AGENTID_CAPABILITY_DENIED
 ```
 
+On a clean macOS machine with a warm package cache, this sequence — create the
+virtual environment, install the SDK, and complete the first verification —
+measured **about 5 seconds**. A cold cache or a slower network will take longer.
+The measurement covers the commands above only; it is not a benchmark of
+verification latency.
+
 The MCP middleware is installed separately when securing an MCP server:
 
 ```bash
@@ -153,6 +159,12 @@ AgentID/
 ├── RUNTIME_CONSTRUCTS.md       # runtime and deployment checklist
 ├── THREAT_MODEL.md             # security goals and limitations
 ├── SPEC.md                     # v0.1 wire protocol & crypto spec
+├── CHANGELOG.md                # release history
+├── RELEASING.md                # how packages are versioned and published
+├── docs/
+│   ├── diagrams/               # conceptual ecosystem diagram
+│   ├── launch/                 # announcement drafts (not yet posted)
+│   └── validation/             # external reviewer kit and feedback log
 ├── sdks/
 │   ├── python/                 # agentid-core (Python)
 │   └── typescript/             # agentid-core (TypeScript)
@@ -196,7 +208,8 @@ cd sdks/typescript && npm install && npm test
 cd middleware/mcp-python && pip install -e ../../sdks/python -e ".[dev]" && pytest
 
 # TypeScript MCP middleware
-cd middleware/mcp-ts && npm install && npm install ../../sdks/typescript && npm test
+cd sdks/typescript && npm install && npm run build && cd ../..
+cd middleware/mcp-ts && npm install && npm test
 ```
 
 ## Status
@@ -208,4 +221,4 @@ proof-of-possession for callers are not provided. A signed passport alone is a
 bearer credential: keep it confidential, use TLS for transport, and do not use
 these examples to guard production data. No independent security audit or
 latency benchmark has been completed. See [SPEC.md](SPEC.md) for protocol details
-and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. See [ARCHITECTURE.md](ARCHITECTURE.md) for the HLD, [RUNTIME_CONSTRUCTS.md](RUNTIME_CONSTRUCTS.md) for deployment requirements, and [THREAT_MODEL.md](THREAT_MODEL.md) for security boundaries.
+and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. See [ARCHITECTURE.md](ARCHITECTURE.md) for the HLD, [RUNTIME_CONSTRUCTS.md](RUNTIME_CONSTRUCTS.md) for deployment requirements, and [THREAT_MODEL.md](THREAT_MODEL.md) for security boundaries. Release history is in [CHANGELOG.md](CHANGELOG.md); the publishing process is in [RELEASING.md](RELEASING.md).

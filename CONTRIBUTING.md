@@ -11,7 +11,7 @@ Thank you for contributing to AgentID.
 
 ## Local validation
 
-Use Python 3.9+ and Node.js 18+. Run these commands from the repository root. Install the Python packages together so the unpublished `agentid-core` dependency resolves locally; build the TypeScript core before testing middleware, whose local dependency expects its compiled `dist` files. Commit both npm lockfiles when dependencies change.
+Use Python 3.9+ and Node.js 18+. Run these commands from the repository root. Install the Python packages together so the unpublished `agentid-core` dependency resolves locally; build the TypeScript core before testing middleware, which resolves `agentid-core` from the workspace. Commit both npm lockfiles when dependencies change.
 
 ```sh
 python -m venv .venv
@@ -27,7 +27,7 @@ python -m build middleware/mcp-python --outdir middleware/mcp-python/dist
 (cd middleware/mcp-ts && npm ci && npm test && npm run typecheck && npm run build && npm pack --dry-run)
 ```
 
-CI runs these checks on Python 3.9/3.12 and Node.js 18/22, plus the real MCP demo on Python 3.12. It checks package builds but does not publish anything.
+CI runs these checks on Python 3.9/3.12 and Node.js 18/22, plus the real MCP demo on Python 3.12. It checks package builds but does not publish anything. Publishing is a separate, manually approved workflow; see [RELEASING.md](RELEASING.md).
 
 ## Pull request guidance
 
