@@ -99,6 +99,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+          skip-existing: true
 
   publish-python-mcp:
     name: Publish agentid-mcp to PyPI
@@ -118,6 +119,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+          skip-existing: true
 
   publish-npm:
     name: Publish to npm
@@ -138,11 +140,11 @@ jobs:
           name: npm-dist
           path: dist
       - name: Publish agentid-core
-        run: npm publish dist/agentid-core-*.tgz --provenance --access public
+        run: npm publish ./dist/agentid-core-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish agentid-mcp
-        run: npm publish dist/agentid-mcp-*.tgz --provenance --access public
+        run: npm publish ./dist/agentid-mcp-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
