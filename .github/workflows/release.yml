@@ -94,10 +94,11 @@ jobs:
         with:
           name: python-dist
           path: dist
+      - name: Keep only agentid-core distributions
+        run: rm -f dist/agentid_mcp-*
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
-          packages: dist/agentid_core-*.whl dist/agentid_core-*.tar.gz
 
   publish-python-mcp:
     name: Publish agentid-mcp to PyPI
@@ -112,10 +113,11 @@ jobs:
         with:
           name: python-dist
           path: dist
+      - name: Keep only agentid-mcp distributions
+        run: rm -f dist/agentid_core-*
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
-          packages: dist/agentid_mcp-*.whl dist/agentid_mcp-*.tar.gz
 
   publish-npm:
     name: Publish to npm
