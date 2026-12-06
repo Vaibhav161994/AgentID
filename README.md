@@ -37,6 +37,23 @@ and Macaroon-style capability attenuation:
 - **Local MCP Middleware**: verify identity and enforce tool-level guardrails
   locally, before the handler runs.
 
+## How AgentID fits
+
+AgentID is a draft application-layer protocol for agent identity and delegated
+capabilities; it complements existing authentication and workload identity rather
+than replacing them.
+
+| Approach | What it provides | Where AgentID fits |
+| --- | --- | --- |
+| **OAuth / OIDC (including MCP authorization)** | Authorization-server-issued tokens and established client authorization flows. Resource servers can validate suitable signed tokens locally; not every request requires a network round-trip. | Adds signed, task-scoped delegation hops and tool caveats. It does not replace OAuth for user consent, token issuance, or discovery. |
+| **SPIFFE / SPIRE** | Attested workload identities (X.509- or JWT-SVIDs) for services and agents. | Adds task-level capabilities and multi-hop delegation on top of workload identity. SPIFFE can be a source of trusted issuer keys. |
+| **Macaroons / Biscuits** | Existing cryptographic capability-token systems with attenuation and caveats. | Draws on these ideas but defines a specific Passport and signed-hop format for agent requests. It is not a replacement for those mature systems. |
+| **Cloud IAM (AWS IAM, Microsoft Entra, etc.)** | Centralized identities, policy, and key management; some services support local token validation or offline operation. | Enables local verification of a particular delegated tool request using pre-provisioned trusted keys, without a cloud call during verification. Key distribution and revocation are still needed for production use. |
+
+See [SPEC.md](SPEC.md) for the exact wire format and [THREAT_MODEL.md](THREAT_MODEL.md)
+for limitations. MCP and A2A are transports and ecosystems that can carry these
+credentials; neither currently requires AgentID as a standard.
+
 ## Quickstart (Python)
 
 The reference packages are currently distributed from this repository. In a
