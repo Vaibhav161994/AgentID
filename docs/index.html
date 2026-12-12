@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AgentID: local cryptographic identity and capability attenuation for multi-agent and MCP workflows.">
+  <title>AgentID — Cryptographic identity and delegation for AI agents</title>
+  <style>
+    :root { color-scheme: dark; --bg: #08111f; --panel: #101d31; --line: #263956; --text: #e7eef9; --muted: #9eb0c9; --blue: #60a5fa; --purple: #c084fc; --green: #34d399; --red: #fb7185; --surface: #0b1728; --surface-2: #07101d; --surface-3: #111f34; --surface-4: #14243b; --surface-5: #0d1a2c; --grid-line: rgba(71, 93, 120, .18); --node-stroke: #2c4a72; }
+    [data-theme="light"] { color-scheme: light; --bg: #f5f7fb; --panel: #ffffff; --line: #cbd5e1; --text: #172033; --muted: #526176; --blue: #2563eb; --purple: #7c3aed; --green: #047857; --red: #be123c; --surface: #ffffff; --surface-2: #f1f5f9; --surface-3: #ffffff; --surface-4: #eef2f7; --surface-5: #f8fafc; --grid-line: rgba(100, 116, 139, .22); --node-stroke: #cbd5e1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 80% 0, #18345b 0, var(--bg) 42rem); color: var(--text); font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    [data-theme="light"] body { background: radial-gradient(circle at 80% 0, #dbeafe 0, var(--bg) 42rem); }
+    .theme-toggle { white-space: nowrap; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .9rem; cursor: pointer; text-align: left; }
+    .theme-toggle:hover, .theme-toggle:focus-visible { color: var(--text); border: 0; outline: none; }
+    .theme-toggle:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+    .theme-toggle-icon { margin-right: 5px; }
+    main, header, footer { max-width: 1180px; margin: auto; padding: 0 28px; }
+    header { padding-top: 0; padding-bottom: 42px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; border-bottom: 1px solid var(--line); }
+    .brand { color: var(--text); font-weight: 900; letter-spacing: -.03em; text-decoration: none; font-size: 1.15rem; }
+    .brand span { color: var(--blue); }
+    .topnav { display: flex; flex-wrap: wrap; gap: 18px; font-size: .9rem; min-width: 0; }
+    .topnav a { color: var(--muted); text-decoration: none; }
+    .topnav a:hover { color: var(--text); }
+    .hero { padding: 72px 0 22px; }
+    .docs-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 42px; }
+    .docs-nav { position: sticky; top: 20px; align-self: start; padding: 14px 0; }
+    .docs-nav strong, .docs-nav a { display: block; }
+    .docs-nav strong { margin: 15px 0 7px; color: var(--text); font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; }
+    .docs-nav a { padding: 5px 0; color: var(--muted); text-decoration: none; font-size: .9rem; }
+    .docs-nav a:hover { color: var(--blue); }
+    .content { min-width: 0; }
+    .quickstart { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 24px 0 8px; }
+    .quick-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 15px; min-width: 0; }
+    .quick-card pre { min-height: auto; margin-top: 10px; overflow-x: auto; }
+    .quick-card h3 { font-size: 1rem; }
+    code { color: #c5d8f6; }
+    [data-theme="light"] code { color: #1d4ed8; }
+    [data-theme="light"] .blue { color: var(--blue); background: #dbeafe; }
+    [data-theme="light"] .purple { color: var(--purple); background: #ede9fe; }
+    [data-theme="light"] .green { color: var(--green); background: #d1fae5; }
+    [data-theme="light"] pre { background: #0f172a; color: #e2e8f0; }
+    [data-theme="light"] .quest-status { background: #e2e8f0; border-color: #cbd5e1; color: #334155; }
+    [data-theme="light"] .quest-status.allowed { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
+    [data-theme="light"] .quest-status.blocked { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+    [data-theme="light"] .edge-label { fill: #475569; }
+    [data-theme="light"] .gnode.selected .card { stroke: #0284c7; fill: #e0f2fe; }
+    [data-theme="light"] .gnode.selected .accent { fill: #0284c7; }
+    [data-theme="light"] .gnode.denied .card { fill: #ffe4e6; }
+    [data-theme="light"] .gnode.allowed .card { fill: #d1fae5; }
+    [data-theme="light"] .gnode text.cap { fill: #0369a1; }
+    [data-theme="light"] .gnode text.tag { fill: #64748b; }
+    [data-theme="light"] .gnode .badge-bg { fill: #e2e8f0; }
+    [data-theme="light"] .gnode .badge-text { fill: #475569; }
+    [data-theme="light"] .gnode .pill-text { fill: #0369a1; }
+    [data-theme="light"] .gnode.selected .badge-bg, [data-theme="light"] .gnode.selected .pill-bg { stroke: #0284c7; }
+    [data-theme="light"] .graph-log .t-pass, [data-theme="light"] .graph-log .t-ok { color: #047857; }
+    [data-theme="light"] .graph-log .t-fail, [data-theme="light"] .graph-log .t-deny { color: #be123c; }
+    [data-theme="light"] .graph-log .t-head { color: #1d4ed8; }
+    [data-theme="light"] .graph-log .t-dim { color: #64748b; }
+    [data-theme="light"] .swatch.idle { background: #cbd5e1; }
+    [data-theme="light"] .pip { background: #cbd5e1; }
+    [data-theme="light"] .toast.ok { background: #d1fae5; }
+    [data-theme="light"] .toast.bad { background: #fee2e2; }
+    [data-theme="light"] .win-banner { background: #d1fae5; }
+    [data-theme="light"] .protocol-tabs button.selected { color: #ffffff; }
+    [data-theme="light"] button.primary, [data-theme="light"] .graph-actions button.primary { color: #ffffff; }
+    [data-theme="light"] .edge-label-bg { stroke: #94a3b8; }
+    @media (max-width: 820px) { .docs-layout { display: block; } .docs-nav { position: static; display: flex; gap: 13px; overflow-x: auto; border-bottom: 1px solid var(--line); white-space: nowrap; } .docs-nav strong { display: none; } .docs-nav a { padding: 12px 0; } }
+    @media (max-width: 720px) { .topbar { flex-wrap: wrap; padding: 12px 0; } .topnav { gap: 12px 16px; } }
+    @media (max-width: 560px) { .quickstart { grid-template-columns: 1fr; } }
+
+    .eyebrow, .kicker { color: var(--blue); font-size: .75rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { max-width: 800px; margin: 14px 0; font-size: clamp(2.5rem, 7vw, 5.4rem); line-height: .98; letter-spacing: -.06em; }
+    h1 em { color: var(--blue); font-style: normal; }
+    h2 { margin: 6px 0; font-size: 1.65rem; }
+    h3 { margin: 0 0 6px; }
+    p { color: var(--muted); }
+    .intro { max-width: 720px; font-size: 1.15rem; }
+    a { color: var(--blue); }
+    section { padding: 30px 0; }
+    .section-head { margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card { border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--panel) 92%, transparent); padding: 18px; }
+    .card { min-height: 150px; }
+    .card p { margin: 6px 0 0; }
+    .badge { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .blue { color: var(--blue); background: #163255; } .purple { color: var(--purple); background: #30204b; } .green { color: var(--green); background: #123e39; }
+    .controls { display: grid; gap: 10px; align-content: start; }
+    button { border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px; background: var(--surface-4); color: var(--text); cursor: pointer; font: inherit; text-align: left; }
+    button:hover, button:focus-visible { border-color: var(--blue); outline: 2px solid #60a5fa55; }
+    button.primary { background: var(--blue); color: #06101d; border-color: var(--blue); font-weight: 800; }
+    button.active { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+    pre { min-height: 270px; margin: 0; border-radius: 10px; padding: 16px; overflow: auto; background: #050a13; color: #dce8f8; font-size: .85rem; }
+    .result { margin-top: 12px; font-weight: 800; } .allow { color: var(--green); } .deny { color: var(--red); }
+    .note { color: var(--muted); font-size: .9rem; }
+    .quest-panel { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #101d31; min-width: 0; }
+    .quest-panel h3 { font-size: 1rem; }
+    .field { display: grid; gap: 5px; margin: 10px 0; }
+    .field label { color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .field input, .field select { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 8px; background: var(--surface-2); color: var(--text); font: inherit; }
+    .check::before { content: "○"; color: var(--red); font-size: 1.1rem; }
+    .check.pass { color: var(--green); }
+    .check.pass::before { content: "✓"; color: var(--green); font-weight: 900; }
+    .quest-status { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 9px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; font-weight: 800; overflow-wrap: anywhere; }
+    .quest-status.allowed { background: #064e3b; border-color: #065f46; color: #6ee7b7; }
+    .quest-status.blocked { background: #7f1d1d; border-color: #991b1b; color: #fca5a5; }
+    .quest-status .status-light { flex: none; width: 12px; height: 12px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+    .graph-wrap { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: var(--surface); }
+    .graph-stage { display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); overflow: hidden; }
+    .graph-canvas { min-width: 0; padding: 18px 12px; overflow: hidden; display: flex; justify-content: center; background-color: var(--surface); background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 24px 24px; }
+    .graph-overlay { border-left: 0; border-top: 1px solid var(--line); }
+    .graph-canvas svg { display: block; width: min(100%, 560px); max-width: 560px; height: auto; flex: 0 1 560px; }
+    .edge { fill: none; stroke: var(--node-stroke); stroke-width: 2; transition: stroke .2s, stroke-width .2s; }
+    .edge.active { stroke: var(--blue); stroke-width: 3; }
+    .edge.blocked { stroke: var(--red); stroke-dasharray: 6 5; }
+    .edge-label { fill: #cbd5e1; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .edge-label-bg { fill: var(--surface); stroke: var(--node-stroke); stroke-width: 1; }
+    .gnode { cursor: pointer; }
+    .gnode .card { fill: var(--surface-3); stroke: var(--node-stroke); stroke-width: 1.5; transition: fill .18s, stroke .18s, filter .18s; }
+    .gnode .accent { display: none; }
+    .gnode:hover .card { stroke: var(--blue); filter: url(#glow); }
+    .gnode:hover .accent { fill: var(--blue); }
+    .gnode.selected .card { stroke: #38bdf8; stroke-width: 2.5; fill: #16304f; }
+    .gnode.selected .accent { fill: #38bdf8; }
+    .gnode.denied .card { stroke: var(--red); stroke-width: 2.5; fill: #2a1420; }
+    .gnode.denied .accent { fill: var(--red); }
+    .gnode.allowed .card { stroke: var(--green); stroke-width: 2.5; fill: #10302c; }
+    .gnode.allowed .accent { fill: var(--green); }
+    .gnode text { fill: var(--text); font-size: 12px; font-weight: 700; pointer-events: none; }
+    .gnode text.sub { fill: var(--muted); font-size: 9.5px; font-weight: 600; }
+    .gnode text.cap { fill: #7dd3fc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; }
+    .gnode text.tag { fill: #94a3b8; font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .gnode .icon { pointer-events: none; }
+    .gnode.locked { opacity: .35; cursor: not-allowed; }
+    .gnode.pulse .card { animation: nodePulse 1.1s ease-in-out infinite; }
+    @keyframes nodePulse { 0%,100% { stroke: var(--blue); stroke-width: 2; } 50% { stroke: var(--purple); stroke-width: 3.5; } }
+    .gnode .badge-bg { fill: #1b2c45; stroke: var(--node-stroke); stroke-width: 1; }
+    .gnode .badge-text { fill: #cbd5e1; font-size: 8px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .gnode .pill-bg { fill: var(--surface-5); stroke: var(--node-stroke); stroke-width: 1; }
+    .gnode .pill-text { fill: #7dd3fc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.5px; font-weight: 700; }
+    .gnode.selected .badge-bg { stroke: #38bdf8; }
+    .gnode.selected .pill-bg { stroke: #38bdf8; }
+    .gnode.allowed .badge-bg, .gnode.allowed .pill-bg { stroke: var(--green); }
+    .gnode.denied .badge-bg, .gnode.denied .pill-bg { stroke: var(--red); }
+
+    .graph-overlay { min-width: 0; max-height: none; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; padding: 12px; border-left: 0; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(6px); }
+    .graph-overlay > * { min-width: 0; }
+    .graph-overlay h3 { font-size: .9rem; margin-bottom: 4px; overflow-wrap: anywhere; }
+    .graph-overlay .quest-panel { background: #101d31; padding: 10px; min-width: 0; }
+    .graph-overlay .quest-panel:first-child { display: none; }
+    .graph-overlay .field { margin: 6px 0; min-width: 0; }
+    .graph-overlay .field label { font-size: .72rem; }
+    .graph-overlay .field input, .graph-overlay .field select { padding: 6px 8px; font-size: .8rem; min-width: 0; width: 100%; }
+    .graph-overlay .note { overflow-wrap: anywhere; }
+    .graph-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .graph-actions button { padding: 9px 12px; font-size: .85rem; }
+    .graph-actions button.primary { background: var(--blue); color: #06101d; border-color: var(--blue); font-weight: 800; }
+    .graph-actions button.ghost { background: var(--surface-4); }
+    .graph-log { min-height: 90px; max-height: 190px; overflow: auto; margin: 0; font-size: .7rem; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+    .graph-log .t-pass { color: #6ee7b7; }
+    .graph-log .t-fail { color: #fca5a5; }
+    .graph-log .t-deny { color: #fca5a5; font-weight: 700; }
+    .graph-log .t-ok { color: #6ee7b7; font-weight: 700; }
+    .graph-log .t-head { color: #93c5fd; }
+    .graph-log .t-dim { color: #94a3b8; }
+    .graph-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; color: var(--muted); font-size: .78rem; }
+    .graph-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+    .swatch.ok { background: var(--green); } .swatch.no { background: var(--red); } .swatch.idle { background: #2c4a72; }
+    .hop-details { margin-top: 8px; }
+    .hop-details summary { cursor: pointer; color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 0; }
+    .hop-details summary:hover { color: var(--blue); }
+    .hop-details[open] summary { margin-bottom: 6px; }
+    .hop-table { width: 100%; border-collapse: collapse; font-size: .72rem; table-layout: fixed; }
+    .hop-table th, .hop-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .hop-table th { color: var(--muted); font-size: .64rem; text-transform: uppercase; letter-spacing: .06em; }
+    .hop-table th:nth-child(1), .hop-table td:nth-child(1) { width: 34px; }
+    .hop-table th:nth-child(2), .hop-table td:nth-child(2) { width: 38%; }
+    .hop-table td code { font-size: .68rem; word-break: break-word; overflow-wrap: anywhere; }
+    .card-meta { word-break: break-word; overflow-wrap: anywhere; }
+    @media (max-width: 900px) {
+      .graph-stage { display: block; }
+      .graph-overlay { grid-template-columns: minmax(0, 1fr); border-left: 0; border-top: 1px solid var(--line); }
+      .graph-canvas svg { min-width: 0; width: 100%; max-width: 560px; }
+    }
+
+    /* ---- Mission Control game ---- */
+    .hud { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .hud-cell { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-5); }
+    .hud-cell .hud-label { color: var(--muted); font-size: .66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .hud-cell .hud-value { font-size: 1.25rem; font-weight: 900; letter-spacing: -.02em; }
+    .hud-cell .hud-value.warn { color: var(--red); }
+    .hud-cell .hud-value.good { color: var(--green); }
+    .hud-cell .hud-value.info { color: var(--blue); }
+    .mission-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .mission-bar .mission-title { font-weight: 800; }
+    .mission-bar .mission-sub { color: var(--muted); font-size: .85rem; }
+    .level-pips { display: flex; gap: 6px; margin-left: auto; }
+    .pip { width: 26px; height: 6px; border-radius: 999px; background: #24374f; }
+    .pip.done { background: var(--green); }
+    .pip.current { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+    .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5; padding: 9px 16px; border-radius: 999px; font-weight: 800; font-size: .85rem; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
+    .toast.ok { background: #103a32; color: var(--green); border: 1px solid var(--green); }
+    .toast.bad { background: #321524; color: var(--red); border: 1px solid var(--red); }
+    .win-banner { display: none; margin-top: 14px; padding: 16px; border-radius: 12px; border: 1px solid var(--green); background: #0d2f2a; }
+    .win-banner.show { display: block; }
+    .win-banner h3 { color: var(--green); }
+    .score-line { font-size: 1.6rem; font-weight: 900; letter-spacing: -.03em; }
+    @media (max-width: 720px) { .hud { grid-template-columns: repeat(2, 1fr); } }
+    .architecture { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: var(--surface); }
+    .protocol-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .protocol-tabs button { padding: 8px 12px; font-size: .9rem; }
+    .protocol-tabs button.selected { background: var(--purple); color: #160d25; border-color: var(--purple); font-weight: 800; }
+    .lane { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: center; margin: 12px 0; }
+    .lane-label { color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .lane-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .actor { flex: 1; min-width: 100px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--surface-3); text-align: center; }
+    .actor b, .actor small { display: block; } .actor small { color: var(--muted); margin-top: 3px; }
+    .packet { color: var(--blue); font-size: 1.2rem; font-weight: 900; }
+    .packet.a2a { color: var(--purple); } .packet.mcp { color: var(--green); }
+    .architecture-caption { margin: 16px 0 0; padding: 12px; border-radius: 9px; background: var(--surface-2); color: var(--muted); }
+    .architecture-caption strong { color: var(--text); }
+    .diagram { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 10px; overflow-x: auto; }
+    .diagram img { display: block; width: 100%; min-width: 720px; height: auto; }
+    .diagram figcaption { margin-top: 8px; color: var(--muted); font-size: .85rem; }
+    @media (max-width: 720px) { .grid { grid-template-columns: minmax(0, 1fr); } header { padding-top: 42px; } .lane { grid-template-columns: minmax(0, 1fr); gap: 5px; } .lane-track { overflow-x: auto; padding-bottom: 4px; } .actor { min-width: 125px; } }
+    footer { display: flex; justify-content: space-between; gap: 20px; padding-top: 38px; padding-bottom: 50px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+    @media (max-width: 720px) { footer { flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav class="topbar" aria-label="Primary">
+      <a class="brand" href="#top">Agent<span>ID</span></a>
+      <div class="topnav">
+        <a href="#introduction">Introduction</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#graph">Multi-agent graph</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md">Specification</a>
+        <a href="https://github.com/Vaibhav161994/AgentID">GitHub</a>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to light mode"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span id="theme-toggle-label">Dark</span></button>
+      </div>
+    </nav>
+    <div class="hero" id="top">
+      <div class="eyebrow">AgentID · v0.1 draft protocol</div>
+      <h1>Identity that follows <em>the least-privilege path.</em></h1>
+      <p class="intro">AgentID is an open draft protocol for cryptographic agent identity, delegation, and local capability enforcement. Signed Agent Passports identify an agent. Each delegation hop can narrow authority, but never expand it. MCP servers and A2A peers verify the complete chain locally before anything runs.</p>
+      <p><a href="https://github.com/Vaibhav161994/AgentID">View the repository</a> · <a href="https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md">Read the specification</a> · <a href="https://pypi.org/project/agentid-core/">PyPI</a> · <a href="https://www.npmjs.com/package/agentid-core">npm</a></p>
+    </div>
+  </header>
+  <main class="docs-layout">
+    <aside class="docs-nav" aria-label="Documentation">
+      <strong>Get started</strong>
+      <a href="#introduction">Introduction</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#sdks">SDKs &amp; middleware</a>
+      <strong>Concepts</strong>
+      <a href="#architecture">Architecture</a>
+      <a href="#graph">Multi-agent graph</a>
+      <a href="#objects">Signed objects</a>
+      <a href="#integration">A2A + MCP</a>
+      <strong>Reference</strong>
+      <a href="#security">Security &amp; limits</a>
+      <a href="https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md">Specification</a>
+      <a href="https://github.com/Vaibhav161994/AgentID/tree/main/examples">Examples</a>
+      <a href="https://github.com/Vaibhav161994/AgentID/blob/main/CONTRIBUTING.md">Contributing</a>
+    </aside>
+    <div class="content">
+    <section id="introduction" aria-labelledby="intro-title">
+      <div class="section-head"><div class="kicker">Introduction</div><h2 id="intro-title">What is AgentID?</h2><p>Cloud IAM was designed for humans and long-lived services. Agents are short-lived, spawn sub-agents, and cross organizational boundaries mid-task. AgentID gives each agent a verifiable identity and a provable, narrowing grant of authority that travels with the request.</p></div>
+      <div class="grid">
+        <article class="card"><span class="badge blue">Identity</span><h3>Signed Passports</h3><p>An Ed25519-signed credential binds an agent to an issuer, audience, context, and capability set.</p></article>
+        <article class="card"><span class="badge purple">Delegation</span><h3>Attenuation only</h3><p>Every hop must be a capability subset of its parent, with non-increasing expiry and linked parent identifiers.</p></article>
+        <article class="card"><span class="badge green">Enforcement</span><h3>Local verification</h3><p>Verifiers check signatures, chain continuity, caveats, and the required capability before executing.</p></article>
+      </div>
+    </section>
+    <section id="quickstart" aria-labelledby="quickstart-title">
+      <div class="section-head"><div class="kicker">Quickstart</div><h2 id="quickstart-title">Install and issue a Passport</h2><p>Both reference SDKs are published. Capabilities are arbitrary strings you define for your own domain.</p></div>
+      <div class="quickstart">
+        <div class="quick-card"><h3>Python</h3><pre><code>pip install agentid-core agentid-mcp</code></pre></div>
+        <div class="quick-card"><h3>TypeScript / Node</h3><pre><code>npm install agentid-core agentid-mcp</code></pre></div>
+      </div>
+      <pre><code>from agentid import AgentID
+
+issuer = AgentID.generate()
+passport = issuer.issue(
+    subject="agent://payments/orchestrator",
+    audience="https://payments.example.internal",
+    capabilities=["billing:read", "billing:refund"],
+    ttl_seconds=900,
+)
+
+# Narrow authority for a sub-agent: subset only, never expansion.
+delegation = issuer.delegate(
+    passport,
+    subject="agent://payments/report-worker",
+    capabilities=["billing:read"],
+)
+
+# Verify locally at the tool boundary.
+issuer.verify(passport, delegation, required_capability="billing:read")</code></pre>
+      <p class="note">Full walkthroughs: <a href="https://github.com/Vaibhav161994/AgentID/tree/main/examples">examples/</a> · <a href="https://github.com/Vaibhav161994/AgentID#readme">README</a></p>
+    </section>
+    <section id="sdks" aria-labelledby="sdks-title">
+      <div class="section-head"><div class="kicker">Build with AgentID</div><h2 id="sdks-title">SDKs and drop-in middleware</h2></div>
+      <div class="grid">
+        <article class="card"><span class="badge blue">Python</span><h3>agentid-core</h3><p>Passport issuance, delegation chains, caveats, and verification.</p><p><a href="https://pypi.org/project/agentid-core/">PyPI</a> · <a href="https://github.com/Vaibhav161994/AgentID/tree/main/sdks/python">Source</a></p></article>
+        <article class="card"><span class="badge blue">TypeScript</span><h3>agentid-core</h3><p>Node and browser-compatible reference implementation.</p><p><a href="https://www.npmjs.com/package/agentid-core">npm</a> · <a href="https://github.com/Vaibhav161994/AgentID/tree/main/sdks/typescript">Source</a></p></article>
+        <article class="card"><span class="badge green">Middleware</span><h3>agentid-mcp</h3><p>Drop-in MCP middleware that extracts credentials, verifies requests, and enforces per-tool policy.</p><p><a href="https://github.com/Vaibhav161994/AgentID/tree/main/middleware">Python &amp; TypeScript</a></p></article>
+      </div>
+    </section>
+    <section id="architecture" aria-labelledby="flow-title">
+      <div class="section-head"><div class="kicker">Architecture</div><h2 id="flow-title">One request, verified at the tool boundary</h2><p>The request carries the signed Passport and the complete signed delegation chain—not an untrusted permission list.</p></div>
+      <figure class="diagram">
+        <img src="diagrams/agentid-ecosystem.svg" alt="AgentID ecosystem diagram: AI applications and agent runtimes use MCP and A2A to reach data sources and tools, while AgentID carries the signed Agent Passport and delegation chain that receiving verifiers check locally.">
+        <figcaption>AgentID sits between the protocols that carry requests and the services that enforce policy. MCP and A2A move the request; AgentID supplies the verifiable identity and delegated authority. Source: <a href="https://github.com/Vaibhav161994/AgentID/blob/main/docs/diagrams/agentid-ecosystem.svg">docs/diagrams/agentid-ecosystem.svg</a></figcaption>
+      </figure>
+    </section>
+    <section id="graph" aria-labelledby="graph-title">
+      <div class="section-head"><div class="kicker">Playable demo</div><h2 id="graph-title">Mission Control: route the invoice job</h2><p>You are the orchestrator. The issuer has handed you a root Passport with broad authority. Route each job to the hop that is narrow enough to be safe and wide enough to work — then watch the MCP boundary verify the chain locally and either execute or bounce the request back.</p></div>
+      <div class="graph-wrap">
+        <div class="hud">
+          <div class="hud-cell"><div class="hud-label">Level</div><div class="hud-value info" id="hud-level">1 / 3</div></div>
+          <div class="hud-cell"><div class="hud-label">Score</div><div class="hud-value good" id="hud-score">0</div></div>
+          <div class="hud-cell"><div class="hud-label">Call budget</div><div class="hud-value" id="hud-budget">6</div></div>
+          <div class="hud-cell"><div class="hud-label">Blocked</div><div class="hud-value" id="hud-blocked">0</div></div>
+        </div>
+        <div class="mission-bar">
+          <div>
+            <div class="mission-title" id="mission-title">Level 1 — Read the Q4 invoice</div>
+            <div class="mission-sub" id="mission-sub">Route a document read to an agent that is allowed to touch Q4 invoices.</div>
+          </div>
+          <div class="level-pips" id="level-pips" aria-label="Level progress"></div>
+        </div>
+        <div class="graph-stage">
+          <div class="toast" id="graph-toast" role="status" aria-live="polite"></div>
+          <div class="graph-canvas">
+            <svg viewBox="0 0 500 600" role="img" aria-labelledby="graph-svg-title graph-svg-desc">
+                <title id="graph-svg-title">Multi-agent delegation graph</title>
+                <desc id="graph-svg-desc">An issuer signs a root Passport for the orchestrator, which delegates narrower grants to sub-agents. Each agent reaches an MCP tool boundary where the chain is verified locally. The visible agents change with the level: research, worker and summarizer for narrowed routing; the summarizer alone for bounce-back; audit agents A and B plus the compliance agent for chain and audience integrity.</desc>
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2c4a72"></path>
+                  </marker>
+                  <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa"></path>
+                  </marker>
+                  <marker id="arrow-blocked" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171"></path>
+                  </marker>
+
+                  <linearGradient id="grad-issuer" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#7c3aed"></stop><stop offset="100%" stop-color="#4c1d95"></stop>
+                  </linearGradient>
+                  <linearGradient id="grad-orch" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#2563eb"></stop><stop offset="100%" stop-color="#1e3a8a"></stop>
+                  </linearGradient>
+                  <linearGradient id="grad-agent" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0e7490"></stop><stop offset="100%" stop-color="#134e4a"></stop>
+                  </linearGradient>
+                  <linearGradient id="grad-mcp" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#b45309"></stop><stop offset="100%" stop-color="#78350f"></stop>
+                  </linearGradient>
+                  <linearGradient id="grad-tool" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#047857"></stop><stop offset="100%" stop-color="#064e3b"></stop>
+                  </linearGradient>
+
+                  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>
+                    <feMerge><feMergeNode in="blur"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+                  </filter>
+
+                  <g id="icon-issuer">
+                    <path d="M0 -9 L8 -5 L8 3 Q8 9 0 12 Q-8 9 -8 3 L-8 -5 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+                    <path d="M-3 1 L-1 3.5 L3.5 -2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </g>
+                  <g id="icon-orchestrator">
+                    <circle cx="0" cy="-5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+                    <path d="M-7 9 Q-7 1 0 1 Q7 1 7 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+                    <path d="M-11 -6 L-8 -3 M11 -6 L8 -3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+                  </g>
+                  <g id="icon-agent">
+                    <rect x="-7" y="-7" width="14" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"></rect>
+                    <circle cx="-3" cy="-1" r="1.5" fill="currentColor"></circle>
+                    <circle cx="3" cy="-1" r="1.5" fill="currentColor"></circle>
+                    <path d="M0 -7 L0 -11 M-3 -11 L3 -11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+                  </g>
+                  <g id="icon-mcp">
+                    <rect x="-9" y="-7" width="18" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"></rect>
+                    <rect x="-9" y="1" width="18" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"></rect>
+                    <circle cx="-5" cy="-4" r="1.3" fill="currentColor"></circle>
+                    <circle cx="-5" cy="4" r="1.3" fill="currentColor"></circle>
+                  </g>
+                  <g id="icon-tool">
+                    <path d="M-8 6 L-2 0" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
+                    <path d="M-4 -2 L2 -8 L6 -4 L0 2 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+                    <path d="M4 -9 L8 -5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+                  </g>
+                </defs>
+
+                <path id="edge-issuer-orch" class="edge" d="M 250 100 L 250 132" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-research" class="edge" d="M 250 192 L 250 220 L 90 220 L 90 252" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-worker" class="edge" d="M 250 192 L 250 252" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-summarizer" class="edge" d="M 250 192 L 250 220 L 410 220 L 410 252" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-auditA" class="edge" d="M 250 192 L 250 220 L 90 220 L 90 252" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-auditB" class="edge" d="M 250 192 L 250 252" marker-end="url(#arrow)"></path>
+                <path id="edge-orch-compliance" class="edge" d="M 250 192 L 250 220 L 410 220 L 410 252" marker-end="url(#arrow)"></path>
+                <path id="edge-research-mcp" class="edge" d="M 90 356 L 90 392" marker-end="url(#arrow)"></path>
+                <path id="edge-worker-mcp" class="edge" d="M 250 356 L 250 392" marker-end="url(#arrow)"></path>
+                <path id="edge-summarizer-mcp" class="edge" d="M 410 356 L 410 392" marker-end="url(#arrow)"></path>
+                <path id="edge-auditA-mcp" class="edge" d="M 90 356 L 90 392" marker-end="url(#arrow)"></path>
+                <path id="edge-auditB-mcp" class="edge" d="M 250 356 L 250 392" marker-end="url(#arrow)"></path>
+                <path id="edge-compliance-mcp" class="edge" d="M 410 356 L 410 392" marker-end="url(#arrow)"></path>
+
+                <g class="edge-badge"><rect class="edge-label-bg" x="258" y="108" width="40" height="14" rx="7"></rect><text class="edge-label" x="278" y="118" text-anchor="middle">root</text></g>
+                <g class="edge-badge"><rect class="edge-label-bg" x="70" y="213" width="40" height="14" rx="7"></rect><text class="edge-label" x="90" y="223" text-anchor="middle">hop 1</text></g>
+                <g class="edge-badge"><rect class="edge-label-bg" x="230" y="213" width="40" height="14" rx="7"></rect><text class="edge-label" x="250" y="223" text-anchor="middle">hop 1</text></g>
+                <g class="edge-badge"><rect class="edge-label-bg" x="390" y="213" width="40" height="14" rx="7"></rect><text class="edge-label" x="410" y="223" text-anchor="middle">hop 1</text></g>
+                <g class="edge-badge"><rect class="edge-label-bg" x="222" y="367" width="56" height="14" rx="7"></rect><text class="edge-label" x="250" y="377" text-anchor="middle">verify</text></g>
+
+                <g class="gnode" id="node-issuer" data-node="issuer" tabindex="0" role="button" aria-label="Issuer: acme.example/security">
+                  <rect class="card" x="170" y="28" width="160" height="72" rx="12"></rect>
+                  <rect class="accent" x="170" y="28" width="4" height="72" rx="2"></rect>
+                  <g class="icon" transform="translate(196,64)" style="color:#c4b5fd"><use href="#icon-issuer"></use></g>
+                  <text x="216" y="52">Issuer</text>
+                  <rect class="badge-bg" x="216" y="58" width="46" height="13" rx="6.5"></rect>
+                  <text class="badge-text" x="239" y="67.5" text-anchor="middle">TRUST</text>
+                  <text class="sub" x="216" y="88" title="acme.example/security">acme.example</text>
+                </g>
+
+                <g class="gnode" id="node-orchestrator" data-node="orchestrator" tabindex="0" role="button" aria-label="Orchestrator agent">
+                  <rect class="card" x="170" y="132" width="160" height="68" rx="12"></rect>
+                  <rect class="accent" x="170" y="132" width="4" height="68" rx="2"></rect>
+                  <g class="icon" transform="translate(196,164)" style="color:#93c5fd"><use href="#icon-orchestrator"></use></g>
+                  <text x="216" y="156">Orchestrator</text>
+                  <rect class="badge-bg" x="216" y="162" width="46" height="13" rx="6.5"></rect>
+                  <text class="badge-text" x="239" y="171.5" text-anchor="middle">ROOT</text>
+                  <text class="sub" x="216" y="190" title="agent://payments/orchestrator">…/orchestrator</text>
+                </g>
+                <g class="gnode" id="node-research" data-node="research" data-levels="1" tabindex="0" role="button" aria-label="Research agent">
+                  <rect class="card" x="20" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="20" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(46,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="66" y="276">Research</text>
+                  <rect class="badge-bg" x="66" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="83" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="66" y="316" title="agent://payments/research">…/research</text>
+                  <g id="pills-research"></g>
+                </g>
+
+                <g class="gnode" id="node-worker" data-node="worker" data-levels="1" tabindex="0" role="button" aria-label="Worker agent">
+                  <rect class="card" x="180" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="180" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(206,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="226" y="276">Worker</text>
+                  <rect class="badge-bg" x="226" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="243" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="226" y="316" title="agent://payments/worker">…/worker</text>
+                  <g id="pills-worker"></g>
+                </g>
+
+                <g class="gnode" id="node-summarizer" data-node="summarizer" data-levels="1 2" tabindex="0" role="button" aria-label="Summarizer agent">
+                  <rect class="card" x="340" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="340" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(366,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="386" y="276">Summarizer</text>
+                  <rect class="badge-bg" x="386" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="403" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="386" y="316" title="agent://payments/summarizer">…/summarizer</text>
+                  <g id="pills-summarizer"></g>
+                </g>
+
+                <g class="gnode" id="node-auditA" data-node="auditA" data-levels="3" tabindex="0" role="button" aria-label="Audit agent A">
+                  <rect class="card" x="20" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="20" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(46,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="66" y="276">Audit A</text>
+                  <rect class="badge-bg" x="66" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="83" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="66" y="316" title="agent://payments/audit-a">…/audit-a</text>
+                  <g id="pills-auditA"></g>
+                </g>
+
+                <g class="gnode" id="node-auditB" data-node="auditB" data-levels="3" tabindex="0" role="button" aria-label="Audit agent B">
+                  <rect class="card" x="180" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="180" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(206,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="226" y="276">Audit B</text>
+                  <rect class="badge-bg" x="226" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="243" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="226" y="316" title="agent://payments/audit-b">…/audit-b</text>
+                  <g id="pills-auditB"></g>
+                </g>
+
+                <g class="gnode" id="node-compliance" data-node="compliance" data-levels="3" tabindex="0" role="button" aria-label="Compliance agent">
+                  <rect class="card" x="340" y="252" width="140" height="104" rx="12"></rect>
+                  <rect class="accent" x="340" y="252" width="4" height="104" rx="2"></rect>
+                  <g class="icon" transform="translate(366,282)" style="color:#67e8f9"><use href="#icon-agent"></use></g>
+                  <text x="386" y="276">Compliance</text>
+                  <rect class="badge-bg" x="386" y="284" width="34" height="14" rx="7"></rect>
+                  <text class="badge-text" x="403" y="294" text-anchor="middle">HOP 1</text>
+                  <text class="sub" x="386" y="316" title="agent://payments/compliance">…/compliance</text>
+                  <g id="pills-compliance"></g>
+                </g>
+
+                <g class="gnode" id="node-mcp" data-node="mcp" tabindex="0" role="button" aria-label="MCP storage server">
+                  <rect class="card" x="20" y="392" width="460" height="84" rx="12"></rect>
+                  <rect class="accent" x="20" y="392" width="4" height="84" rx="2"></rect>
+                  <g class="icon" transform="translate(48,434)" style="color:#fcd34d"><use href="#icon-mcp"></use></g>
+                  <text x="70" y="416">MCP storage server</text>
+                  <rect class="badge-bg" x="70" y="424" width="104" height="14" rx="7"></rect>
+                  <text class="badge-text" x="122" y="434" text-anchor="middle">aud: mcp:storage</text>
+                  <text class="sub" x="70" y="454" title="verifies signature, audience, chain continuity and caveats locally">verifies signature, audience, chain continuity and caveats locally</text>
+                  <text class="sub" x="70" y="468">then enforces the tool policy — no central auth round-trip per hop</text>
+                </g>
+
+                <g class="gnode" id="node-tool" data-node="tool" tabindex="0" role="button" aria-label="Tool execution">
+                  <rect class="card" x="120" y="506" width="260" height="72" rx="12"></rect>
+                  <rect class="accent" x="120" y="506" width="4" height="72" rx="2"></rect>
+                  <g class="icon" transform="translate(146,536)" style="color:#6ee7b7"><use href="#icon-tool"></use></g>
+                  <text x="166" y="530">Tool execution</text>
+                  <rect class="badge-bg" x="166" y="538" width="52" height="14" rx="7"></rect>
+                  <text class="badge-text" x="192" y="548" text-anchor="middle">gated</text>
+                  <text class="sub" x="166" y="568" title="runs only when local verification passes">runs only when local verification passes</text>
+                </g>
+                <path id="edge-mcp-tool" class="edge" d="M 250 476 L 250 506" marker-end="url(#arrow)"></path>
+              </svg>
+          </div>
+
+          <div class="graph-overlay" aria-label="Mission control panel">
+            <div class="quest-panel">
+              <h3 id="graph-node-title">Orchestrator</h3>
+              <p class="note" id="graph-node-desc">Click an agent in the graph to inspect its delegated grant.</p>
+              <details class="hop-details">
+                <summary>Delegation chain</summary>
+                <table class="hop-table">
+                  <thead><tr><th>Hop</th><th>Subject</th><th>Capabilities</th></tr></thead>
+                  <tbody id="graph-hops"></tbody>
+                </table>
+              </details>
+            </div>
+            <div class="quest-panel">
+              <h3>Send a request</h3>
+              <div class="field"><label for="graph-actor">Acting agent</label><select id="graph-actor"></select></div>
+              <div class="field"><label for="graph-capability">Capability</label><input id="graph-capability" value="doc:read"></div>
+              <div class="field"><label for="graph-path">Target path</label><input id="graph-path" value="/invoices/q4/inv_01.pdf"></div>
+              <div class="graph-actions">
+                <button id="graph-run" class="primary" type="button">Send request</button>
+                <button id="graph-reset" class="ghost" type="button">Restart level</button>
+              </div>
+              <div class="graph-actions" style="margin-top:8px">
+                <button id="graph-regrant" class="ghost" type="button" hidden>Mint narrow re-grant</button>
+              </div>
+            </div>
+            <div class="quest-panel">
+              <h3>Verification trace</h3>
+              <pre id="graph-log" class="graph-log" aria-live="polite"></pre>
+            </div>
+          </div>
+        </div>
+        <div class="graph-legend">
+          <span><i class="swatch idle"></i> idle</span>
+          <span><i class="swatch ok"></i> verified / executed</span>
+          <span><i class="swatch no"></i> blocked at boundary</span>
+        </div>
+        <div id="graph-status" class="quest-status"><span class="status-light"></span><span id="graph-status-text">Pick an agent and send a request.</span></div>
+        <div class="win-banner" id="win-banner">
+          <h3 id="win-title">Level complete</h3>
+          <p id="win-text"></p>
+          <div class="score-line" id="win-score"></div>
+          <div class="graph-actions" style="margin-top:12px">
+            <button id="win-next" class="primary" type="button">Next level</button>
+            <button id="win-replay" class="ghost" type="button">Replay level</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Illustrative simulation of the delegation graph. The real SDK signs each hop with Ed25519 and verifies the complete chain before the tool runs.</p>
+    </section>
+    <section id="objects" aria-labelledby="objects-title">
+      <div class="section-head"><div class="kicker">Concepts</div><h2 id="objects-title">Authority is monotonic</h2></div>
+      <div class="grid">
+        <article class="card"><span class="badge blue">Passport</span><h3>Root authority</h3><p><code>billing:read</code> · <code>billing:refund</code> · <code>ledger:export</code></p><p>Signed by the organization for the orchestrator.</p></article>
+        <article class="card"><span class="badge purple">Delegation chain</span><h3>Attenuated authority</h3><p>Each hop links to its parent and must use a capability subset.</p><p>It may add restrictions such as tool, region, time, or call limits.</p></article>
+        <article class="card"><span class="badge green">Local decision</span><h3>Fail closed</h3><p>Signature, audience, expiry, chain, caveat, and capability checks happen before execution.</p></article>
+      </div>
+    </section>
+    <section id="integration" aria-labelledby="architecture-title">
+      <div class="section-head"><div class="kicker">Integration</div><h2 id="architecture-title">How AgentID fits A2A and MCP</h2><p>Use the architecture diagram above as the ecosystem overview, then use these interactive lanes to see what each protocol carries and where AgentID is enforced.</p></div>
+      <div class="architecture">
+        <div class="protocol-tabs" role="tablist" aria-label="Protocol flow">
+          <button class="selected" data-protocol="a2a" role="tab" aria-selected="true">A2A delegation</button>
+          <button data-protocol="mcp" role="tab" aria-selected="false">MCP tool call</button>
+          <button data-protocol="both" role="tab" aria-selected="false">End-to-end</button>
+        </div>
+        <div class="lane" data-lane="a2a"><div class="lane-label">Agent-to-agent</div><div class="lane-track"><div class="actor"><b>Orchestrator</b><small>holds Passport</small></div><span class="packet a2a">→</span><div class="actor"><b>Research agent</b><small>hop 0: narrow</small></div><span class="packet a2a">→</span><div class="actor"><b>Worker agent</b><small>hop 1: narrow again</small></div></div></div>
+        <div class="lane" data-lane="mcp"><div class="lane-label">Tool boundary</div><div class="lane-track"><div class="actor"><b>Agent client</b><small>Passport + chain</small></div><span class="packet mcp">→</span><div class="actor"><b>MCP server</b><small>local verification</small></div><span class="packet mcp">→</span><div class="actor"><b>Tool</b><small>runs only if allowed</small></div></div></div>
+        <p class="architecture-caption" id="architecture-caption"><strong>A2A:</strong> each agent signs a narrower delegation hop. The final agent carries the Passport and complete chain to the next boundary.</p>
+      </div>
+    </section>
+    <section id="security" aria-labelledby="security-title">
+      <div class="section-head"><div class="kicker">Security</div><h2 id="security-title">What v0.1 does and does not do</h2><p>AgentID is an experimental draft. It complements existing identity systems rather than replacing them.</p></div>
+      <div class="grid">
+        <article class="card"><span class="badge green">Provided</span><h3>Local guarantees</h3><p>Signature verification, audience and context binding, monotonic attenuation, accumulating caveats, and stable denial codes.</p></article>
+        <article class="card"><span class="badge purple">Partial</span><h3>Known gaps</h3><p>Bearer-token replay is possible; <code>cnf.jkt</code> binds a key but proof-of-possession is not enforced on every request.</p></article>
+        <article class="card"><span class="badge blue">Out of scope</span><h3>Not in v0.1</h3><p>No universal revocation, no centralized audit trail, and <code>max_calls</code> relies on a trusted server-side counter.</p></article>
+      </div>
+      <p class="note">Read the full threat model and normative rules in <a href="https://github.com/Vaibhav161994/AgentID/blob/main/SPEC.md">SPEC.md</a>.</p>
+    </section>
+    </div>
+  </main>
+  <footer><span>AGENTID · EXPERIMENTAL DRAFT</span><span>Visual explainer, not production authorization.</span></footer>
+  <script>
+    const themeToggle = document.querySelector("#theme-toggle");
+    const themeToggleLabel = document.querySelector("#theme-toggle-label");
+    const themeToggleIcon = themeToggle.querySelector(".theme-toggle-icon");
+    function applyTheme(theme) {
+      const light = theme === "light";
+      document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
+      themeToggle.setAttribute("aria-pressed", String(light));
+      themeToggle.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
+      themeToggleLabel.textContent = light ? "Light" : "Dark";
+      themeToggleIcon.textContent = light ? "☀" : "☾";
+    }
+    const savedTheme = localStorage.getItem("agentid-theme");
+    applyTheme(savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(next);
+      localStorage.setItem("agentid-theme", next);
+    });
+
+    const leaf = { chain_id: "ch_9f8a21", aud: "mcp:storage", scopes: ["doc:read"], path_prefix: "/invoices/q4/" };
+    const protocolCaption = document.querySelector("#architecture-caption");
+    const protocolButtons = [...document.querySelectorAll("button[data-protocol]")];
+    const protocolCopy = {
+      a2a: "<strong>A2A:</strong> each agent signs a narrower delegation hop. The final agent carries the Passport and complete chain to the next boundary.",
+      mcp: "<strong>MCP:</strong> the client places the Passport and chain in request metadata. The MCP server verifies them locally before invoking a tool.",
+      both: "<strong>End-to-end:</strong> A2A moves attenuated authority between agents; MCP enforces that final authority at the tool boundary. AgentID connects the two flows."
+    };
+    protocolButtons.forEach((button) => button.addEventListener("click", () => {
+      const protocol = button.dataset.protocol;
+      protocolButtons.forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle("selected", selected);
+        item.setAttribute("aria-selected", String(selected));
+      });
+      protocolCaption.innerHTML = protocolCopy[protocol];
+      document.querySelectorAll("[data-lane]").forEach((lane) => {
+        lane.style.opacity = protocol === "both" || lane.dataset.lane === protocol ? "1" : ".35";
+      });
+    }));
+
+    const graph = {
+      root: { iss: "acme.example/security", sub: "agent://payments/orchestrator", aud: "mcp:storage", cap: ["doc:read", "billing:read", "billing:write", "billing:refund", "ledger:export"], caveats: [] },
+      agents: {
+        orchestrator: { label: "Orchestrator", subject: "agent://payments/orchestrator", hop: 0, parent: "issuer", cap: ["doc:read", "billing:read", "billing:write", "billing:refund", "ledger:export"], caveats: [], desc: "Holds the root Passport issued by the organization. It may delegate any subset of its own capabilities." },
+        research: { label: "Research agent", subject: "agent://payments/research", hop: 1, parent: "orchestrator", cap: ["doc:read"], caveats: [{ type: "path_prefix", value: "/invoices/q1/" }], desc: "Narrowed hop: read-only document access, pinned to the Q1 invoice prefix." },
+        worker: { label: "Worker agent", subject: "agent://payments/worker", hop: 1, parent: "orchestrator", cap: ["doc:read", "billing:write"], caveats: [{ type: "path_prefix", value: "/invoices/q4/" }], desc: "Narrowed hop: document read plus billing write, pinned to the Q4 invoice prefix." },
+        summarizer: { label: "Summarizer agent", subject: "agent://payments/summarizer", hop: 1, parent: "orchestrator", cap: ["doc:read"], caveats: [{ type: "path_prefix", value: "/invoices/q4/" }], desc: "Least-privilege hop: read-only document access, pinned to the Q4 invoice prefix." },
+        auditA: { label: "Audit agent A", subject: "agent://payments/audit-a", hop: 1, parent: "orchestrator", cap: ["doc:read"], caveats: [{ type: "path_prefix", value: "/invoices/q4/" }], aud: "mcp:analytics", desc: "Carries a Passport bound to mcp:analytics, so the storage server must refuse it." },
+        auditB: { label: "Audit agent B", subject: "agent://payments/audit-b", hop: 1, parent: "orchestrator", cap: ["doc:read"], caveats: [{ type: "path_prefix", value: "/invoices/q4/" }], chainId: "ch_revoked", desc: "Its chain_id was revoked by the issuer, so the whole delegation tree is dead." },
+        compliance: { label: "Compliance agent", subject: "agent://payments/compliance", hop: 1, parent: "orchestrator", cap: ["doc:read"], caveats: [{ type: "path_prefix", value: "/invoices/q4/" }], desc: "Valid audience, live chain_id, and a least-privilege read grant." }
+      },
+      selected: "orchestrator"
+    };
+    const graphEls = {
+      actor: document.querySelector("#graph-actor"),
+      capability: document.querySelector("#graph-capability"),
+      path: document.querySelector("#graph-path"),
+      run: document.querySelector("#graph-run"),
+      reset: document.querySelector("#graph-reset"),
+      regrant: document.querySelector("#graph-regrant"),
+      log: document.querySelector("#graph-log"),
+      status: document.querySelector("#graph-status"),
+      statusText: document.querySelector("#graph-status-text"),
+      nodeTitle: document.querySelector("#graph-node-title"),
+      nodeDesc: document.querySelector("#graph-node-desc"),
+      hops: document.querySelector("#graph-hops"),
+      toast: document.querySelector("#graph-toast"),
+      hudLevel: document.querySelector("#hud-level"),
+      hudScore: document.querySelector("#hud-score"),
+      hudBudget: document.querySelector("#hud-budget"),
+      hudBlocked: document.querySelector("#hud-blocked"),
+      missionTitle: document.querySelector("#mission-title"),
+      missionSub: document.querySelector("#mission-sub"),
+      pips: document.querySelector("#level-pips"),
+      winBanner: document.querySelector("#win-banner"),
+      winTitle: document.querySelector("#win-title"),
+      winText: document.querySelector("#win-text"),
+      winScore: document.querySelector("#win-score"),
+      winNext: document.querySelector("#win-next"),
+      winReplay: document.querySelector("#win-replay")
+    };
+    const nodeIds = ["issuer", "orchestrator", "research", "worker", "summarizer", "auditA", "auditB", "compliance", "mcp", "tool"];
+    const edgeIds = ["edge-issuer-orch", "edge-orch-research", "edge-orch-worker", "edge-orch-summarizer", "edge-orch-auditA", "edge-orch-auditB", "edge-orch-compliance", "edge-research-mcp", "edge-worker-mcp", "edge-summarizer-mcp", "edge-auditA-mcp", "edge-auditB-mcp", "edge-compliance-mcp", "edge-mcp-tool"];
+
+    const LEVELS = [
+      {
+        title: "Level 1 — Narrowed routing",
+        sub: "Goal: read /invoices/q4/inv_01.pdf with doc:read. Route to the tightest grant that actually covers it.",
+        budget: 6,
+        goal: { agent: "summarizer", capability: "doc:read", path: "/invoices/q4/inv_01.pdf" },
+        hint: "Research is pinned to /invoices/q1/, so Q4 falls outside its caveat. Worker is wider than needed. Pick the least-privilege hop that fits.",
+        lesson: "Least privilege wins: the summarizer holds doc:read on /invoices/q4/ — exactly enough for this file and nothing more. The research hop was refused with CAVEAT_PATH_MISMATCH because /invoices/q4/ is not under /invoices/q1/."
+      },
+      {
+        title: "Level 2 — Prompt injection & bounce-back",
+        sub: "The summarizer was hijacked and now tries billing:write on /invoices/q4/inv_01.pdf. Watch the boundary refuse it, then mint a narrow re-grant.",
+        budget: 6,
+        goal: { agent: "summarizer", capability: "billing:write", path: "/invoices/q4/inv_01.pdf" },
+        hint: "Send the request as-is to see SCOPE_DENIED, then use Mint narrow re-grant to issue a single-use billing:write Passport pinned to that one file.",
+        lesson: "Blast-radius containment: a hijacked sub-agent cannot self-escalate. The orchestrator mints a single-use billing:write grant pinned to one file instead of widening the leaf to a wildcard."
+      },
+      {
+        title: "Level 3 — Chain & audience integrity",
+        sub: "Route an audit read to mcp:storage. Two candidates carry broken credentials — find the one that verifies end to end.",
+        budget: 6,
+        goal: { agent: "compliance", capability: "doc:read", path: "/invoices/q4/inv_01.pdf" },
+        hint: "Audit agent A is bound to mcp:analytics. Audit agent B sits on a revoked chain_id. Only one candidate survives hop-by-hop verification.",
+        lesson: "End-to-end chain verification: every hop's Ed25519 signature, audience binding, and chain_id status is checked locally before execution. A revoked chain kills the whole tree instantly."
+      }
+    ];
+
+    const game = { level: 0, score: 0, blocked: 0, regrant: false, sawDenial: false, levelScore: 0, levelBlocked: 0, levelCalls: 0, levelDone: false, levelWon: false, scoringEnabled: true };
+
+    Object.entries(graph.agents).forEach(([key, agent]) => {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = agent.label;
+      graphEls.actor.appendChild(option);
+    });
+
+    function renderHops() {
+      const short = (subject) => subject.replace("agent://payments/", "…/");
+      const rows = [["root", short(graph.root.sub), graph.root.cap.join(", ")]];
+      Object.values(graph.agents).forEach((agent) => rows.push([String(agent.hop), short(agent.subject), agent.cap.join(", ")]));
+      graphEls.hops.innerHTML = rows.map(([hop, subject, cap]) => `<tr><td>${hop}</td><td><code>${subject}</code></td><td><code>${cap}</code></td></tr>`).join("");
+    }
+
+    function renderHud() {
+      const level = LEVELS[game.level];
+      graphEls.hudLevel.textContent = `${game.level + 1} / ${LEVELS.length}`;
+      graphEls.hudScore.textContent = String(game.score);
+      graphEls.hudBudget.textContent = String(Math.max(0, level.budget - game.levelCalls));
+      graphEls.hudBudget.classList.toggle("warn", level.budget - game.levelCalls <= 1);
+      graphEls.hudBlocked.textContent = String(game.blocked);
+      graphEls.hudBlocked.classList.toggle("warn", game.blocked > 0);
+      graphEls.missionTitle.textContent = level.title;
+      graphEls.missionSub.textContent = level.sub;
+      graphEls.pips.innerHTML = LEVELS.map((_, index) => {
+        const cls = index < game.level ? "pip done" : index === game.level ? "pip current" : "pip";
+        return `<span class="${cls}"></span>`;
+      }).join("");
+    }
+
+    function renderCaps() {
+      Object.entries(graph.agents).forEach(([key, agent]) => {
+        const host = document.querySelector("#pills-" + key);
+        if (!host) return;
+        const caveat = agent.caveats.find((item) => item.type === "path_prefix");
+        const prefix = caveat ? caveat.value.replace("/invoices", "") : "";
+        const pills = agent.cap.slice(0, 1).concat(prefix ? [prefix + "*"] : []);
+        const positions = {
+          orchestrator: { x: 186, y: 200, maxX: 314 },
+          research: { x: 32, y: 326, maxX: 148 },
+          worker: { x: 192, y: 326, maxX: 308 },
+          summarizer: { x: 352, y: 326, maxX: 468 },
+          auditA: { x: 32, y: 326, maxX: 148 },
+          auditB: { x: 192, y: 326, maxX: 308 },
+          compliance: { x: 352, y: 326, maxX: 468 }
+        };
+        const position = positions[key] || positions.research;
+        const total = position.maxX - position.x;
+        const gap = 6;
+        const wanted = pills.slice(0, 2).map((text) => Math.min(120, 12 + text.length * 5.4));
+        // Shrink pills proportionally when they exceed the available row width.
+        const sum = wanted.reduce((a, b) => a + b, 0) + (wanted.length > 1 ? gap : 0);
+        const scale = sum > total ? (total - (wanted.length > 1 ? gap : 0)) / (sum - (wanted.length > 1 ? gap : 0)) : 1;
+        let x = position.x;
+        host.innerHTML = pills.slice(0, 2).map((text, i) => {
+          const width = Math.max(24, Math.round(wanted[i] * scale));
+          if (width < 24) return "";
+          const maxChars = Math.max(3, Math.floor((width - 10) / 5.4));
+          const label = text.length > maxChars ? text.slice(0, maxChars - 1) + "…" : text;
+          const result = `<g><rect class="pill-bg" x="${x}" y="${position.y}" width="${width}" height="15" rx="7.5"></rect>` +
+            `<text class="pill-text" x="${x + width / 2}" y="${position.y + 10.5}" text-anchor="middle">${label}</text></g>`;
+          x += width + gap;
+          return result;
+        }).join("");
+      });
+    }
+
+    function selectNode(key) {
+      graph.selected = key;
+      nodeIds.forEach((id) => document.querySelector("#node-" + id).classList.toggle("selected", id === key));
+      const agent = graph.agents[key];
+      if (agent) {
+        graphEls.nodeTitle.textContent = agent.label;
+        graphEls.nodeDesc.textContent = agent.desc;
+        graphEls.actor.value = key;
+      } else if (key === "issuer") {
+        graphEls.nodeTitle.textContent = "Issuer";
+        graphEls.nodeDesc.textContent = "The organization's signing authority. It mints the root Passport and is the trust anchor for the whole chain.";
+      } else if (key === "mcp") {
+        graphEls.nodeTitle.textContent = "MCP storage server";
+        graphEls.nodeDesc.textContent = "The verifier. It checks the Passport signature, audience, chain continuity, caveats, and the required capability before invoking a tool.";
+      } else {
+        graphEls.nodeTitle.textContent = "Tool execution";
+        graphEls.nodeDesc.textContent = "The protected resource. It only runs when the local verification at the MCP boundary succeeds.";
+      }
+    }
+
+    function clearGraphState() {
+      nodeIds.forEach((id) => document.querySelector("#node-" + id).classList.remove("allowed", "denied", "pulse"));
+      edgeIds.forEach((id) => document.querySelector("#" + id).classList.remove("active", "blocked"));
+    }
+
+    function markEdge(id, state) {
+      const edge = document.querySelector("#" + id);
+      if (!edge) return;
+      edge.classList.add(state);
+      edge.setAttribute("marker-end", state === "blocked" ? "url(#arrow-blocked)" : state === "active" ? "url(#arrow-active)" : "url(#arrow)");
+    }
+
+    function showToast(message, ok) {
+      graphEls.toast.textContent = message;
+      graphEls.toast.className = "toast show " + (ok ? "ok" : "bad");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => { graphEls.toast.className = "toast " + (ok ? "ok" : "bad"); }, 2200);
+    }
+
+    function hideToast() {
+      clearTimeout(showToast.timer);
+      graphEls.toast.className = "toast";
+    }
+
+    const DENIALS = {
+      AUDIENCE_MISMATCH: { code: "AUDIENCE_MISMATCH", label: "Audience binding", action: "BOUNCE_BACK_TO_ORCHESTRATOR (re-issue for aud=mcp:storage)" },
+      CHAIN_REVOKED: { code: "CHAIN_REVOKED", label: "Chain status", action: "BOUNCE_BACK_TO_ORCHESTRATOR (chain_id revoked — do not retry)" },
+      SCOPE_DENIED: { code: "SCOPE_DENIED", label: "Required capability", action: "BOUNCE_BACK_TO_ORCHESTRATOR (mint a narrow single-use re-grant)" },
+      ATTENUATION_VIOLATION: { code: "ATTENUATION_VIOLATION", label: "Monotonic attenuation", action: "BOUNCE_BACK_TO_ORCHESTRATOR (leaf exceeds parent — never widen downstream)" },
+      CAVEAT_PATH_MISMATCH: { code: "CAVEAT_PATH_MISMATCH", label: "Caveat check", action: "BOUNCE_BACK_TO_ORCHESTRATOR (do not widen leaf scope)" }
+    };
+
+    function evaluate(agent, capability, path) {
+      const pathCaveat = agent.caveats.find((caveat) => caveat.type === "path_prefix");
+      const checks = [];
+      checks.push({ key: "signature", label: "Signature check (Issuer -> Orchestrator -> " + agent.label + ")", ok: true, detail: "Ed25519" });
+      const audOk = (agent.aud || graph.root.aud) === graph.root.aud;
+      checks.push({ key: "aud", label: `Audience binding (aud == "${graph.root.aud}")`, ok: audOk, detail: agent.aud ? `aud=${agent.aud}` : `aud=${graph.root.aud}` });
+      const chainOk = !agent.chainId || agent.chainId !== "ch_revoked";
+      checks.push({ key: "chain", label: "Chain status (chain_id live)", ok: chainOk, detail: agent.chainId ? `chain_id=${agent.chainId}` : "chain_id=ch_9f8a21" });
+      const attenuationOk = agent.cap.every((cap) => graph.root.cap.includes(cap));
+      checks.push({ key: "attenuation", label: "Monotonic attenuation (leaf ⊆ parent)", ok: attenuationOk, detail: agent.cap.join(", ") });
+      const capabilityOk = agent.cap.includes(capability);
+      checks.push({ key: "capability", label: "Required capability", ok: capabilityOk, detail: capability });
+      const pathOk = !pathCaveat || path.startsWith(pathCaveat.value);
+      checks.push({ key: "caveat", label: `Caveat check (path_prefix: "${pathCaveat ? pathCaveat.value : "none"}")`, ok: pathOk, detail: pathCaveat ? `"${path}" ${pathOk ? "under" : "not under"} "${pathCaveat.value}"` : "no path caveat" });
+      const allowed = checks.every((check) => check.ok);
+      let denial = null;
+      if (!allowed) {
+        if (!audOk) denial = DENIALS.AUDIENCE_MISMATCH;
+        else if (!chainOk) denial = DENIALS.CHAIN_REVOKED;
+        else if (!attenuationOk) denial = DENIALS.ATTENUATION_VIOLATION;
+        else if (!capabilityOk) denial = DENIALS.SCOPE_DENIED;
+        else denial = DENIALS.CAVEAT_PATH_MISMATCH;
+      }
+      return { checks, allowed, denial };
+    }
+
+    function renderTrace(agent, capability, path, result) {
+      const lines = [];
+      lines.push(`<span class="t-head">[TRACE] chain_id: ${agent.chainId || "ch_9f8a21"}  |  hop_depth: ${agent.hop}  |  latency: 0.14ms (local CPU)</span>`);
+      result.checks.forEach((check, index) => {
+        const dots = ".".repeat(Math.max(2, 30 - check.label.length));
+        const cls = check.ok ? "t-pass" : "t-fail";
+        lines.push(`${index + 1}. ${check.label} ${dots} <span class="${cls}">${check.ok ? "PASS" : "FAIL"}</span>${check.detail ? ` <span class="t-dim">(${check.detail})</span>` : ""}`);
+      });
+      if (result.allowed) {
+        lines.push(`   <span class="t-ok">↳ DECISION: ALLOWED_LOCALLY -> Executing tool (0 central auth round-trips)</span>`);
+      } else {
+        lines.push(`   <span class="t-deny">↳ DENIED [${result.denial.code}]: ${result.denial.label} failed for ${capability} on ${path}</span>`);
+        lines.push(`   <span class="t-deny">↳ ACTION: ${result.denial.action}</span>`);
+      }
+      graphEls.log.innerHTML = lines.join("\n");
+    }
+
+    function setStatus(state, text) {
+      graphEls.status.classList.toggle("allowed", state === "allowed");
+      graphEls.status.classList.toggle("blocked", state === "blocked");
+      graphEls.statusText.textContent = text;
+    }
+
+    function runGraph() {
+      if (game.levelDone) return;
+      clearGraphState();
+      const key = graphEls.actor.value;
+      const agent = graph.agents[key];
+      if (!agent || key === "orchestrator") {
+        setStatus("blocked", "BLOCKED_AT_BOUNDARY — DELEGATION_REQUIRED");
+        graphEls.log.innerHTML = `<span class="t-deny">[TRACE] DENIED [DELEGATION_REQUIRED]: requests must use a delegated leaf agent</span>`;
+        showToast("DELEGATION_REQUIRED · choose a delegated agent", false);
+        return;
+      }
+      const capability = graphEls.capability.value.trim();
+      const path = graphEls.path.value.trim();
+      const result = evaluate(agent, capability, path);
+
+      renderTrace(agent, capability, path, result);
+
+      markEdge("edge-issuer-orch", "active");
+      markEdge("edge-orch-" + key, "active");
+      document.querySelector("#node-issuer").classList.add("allowed");
+      document.querySelector("#node-orchestrator").classList.add("allowed");
+      document.querySelector("#node-" + key).classList.add(result.allowed ? "allowed" : "denied");
+      markEdge("edge-" + key + "-mcp", result.allowed ? "active" : "blocked");
+      document.querySelector("#node-mcp").classList.add(result.allowed ? "allowed" : "denied");
+      markEdge("edge-mcp-tool", result.allowed ? "active" : "blocked");
+      document.querySelector("#node-tool").classList.add(result.allowed ? "allowed" : "denied");
+
+      setStatus(result.allowed ? "allowed" : "blocked", result.allowed
+        ? `ALLOWED_LOCALLY — ${agent.label} may execute ${capability}`
+        : `BLOCKED_AT_BOUNDARY — ${result.denial.code}`);
+
+      game.levelCalls += 1;
+      if (game.scoringEnabled) {
+        if (result.allowed) {
+          game.score += 100;
+          game.levelScore += 100;
+          showToast(`+100 · ${capability} executed`, true);
+        } else {
+          game.blocked += 1;
+          game.levelBlocked += 1;
+          game.score = Math.max(0, game.score - 25);
+          game.levelScore = Math.max(0, game.levelScore - 25);
+          showToast(`−25 · ${result.denial.code}`, false);
+        }
+      }
+
+      checkLevelProgress(agent, capability, path, result);
+      renderHud();
+      renderCaps();
+      renderHops();
+    }
+
+    function checkLevelProgress(agent, capability, path, result) {
+      const level = LEVELS[game.level];
+      const goal = level.goal;
+      const matchesGoal = graphEls.actor.value === goal.agent && capability === goal.capability && path === goal.path;
+
+      if (game.level === 1) {
+        if (matchesGoal && !result.allowed && result.denial.code === "SCOPE_DENIED") {
+          game.sawDenial = true;
+          graphEls.regrant.hidden = false;
+          showToast("SCOPE_DENIED — mint a narrow re-grant", false);
+        }
+          if (game.regrant && game.sawDenial && matchesGoal && result.allowed) {
+          if (game.scoringEnabled) {
+            game.score += 200;
+            game.levelScore += 200;
+          }
+          finishLevel(true, level.lesson);
+        }
+        return;
+      }
+
+      if (matchesGoal && result.allowed) {
+        if (game.scoringEnabled) {
+          game.score += 200;
+          game.levelScore += 200;
+        }
+        finishLevel(true, level.lesson);
+      } else if (game.levelCalls >= level.budget) {
+        finishLevel(false, `Out of budget. ${level.hint}`);
+      }
+    }
+
+    function mintRegrant() {
+      if (game.level !== 1 || game.levelDone || !game.sawDenial) return;
+      const summarizer = graph.agents.summarizer;
+      if (!summarizer.cap.includes("billing:write")) summarizer.cap.push("billing:write");
+      summarizer.caveats = [{ type: "path_prefix", value: "/invoices/q4/inv_01.pdf" }];
+      summarizer.desc = "Re-granted by the orchestrator: single-use billing:write pinned to exactly one file, plus the original read scope.";
+      game.regrant = true;
+      graphEls.regrant.hidden = true;
+      graphEls.capability.value = "billing:write";
+      graphEls.path.value = "/invoices/q4/inv_01.pdf";
+      graphEls.actor.value = "summarizer";
+      selectNode("summarizer");
+      renderCaps();
+      renderHops();
+      showToast("Narrow re-grant minted · 1 file, 1 capability", true);
+      setStatus("idle", "Re-grant minted — send the request again to verify locally.");
+    }
+
+    function finishLevel(won, message) {
+      game.levelDone = true;
+      game.levelWon = won;
+      graphEls.winBanner.classList.add("show");
+      graphEls.winTitle.textContent = won ? "Level complete" : "Out of budget";
+      graphEls.winText.textContent = message;
+      graphEls.winScore.textContent = `Level score ${game.levelScore} · Total ${game.score}`;
+      graphEls.winNext.textContent = won
+        ? (game.level + 1 < LEVELS.length ? "Next level" : "Play again")
+        : "Retry level";
+      graphEls.winBanner.style.borderColor = won ? "var(--green)" : "var(--red)";
+      graphEls.winTitle.style.color = won ? "var(--green)" : "var(--red)";
+      renderHud();
+    }
+
+    function applyLevelVisibility() {
+      const level = String(game.level + 1);
+      nodeIds.forEach((id) => {
+        const node = document.querySelector("#node-" + id);
+        if (!node) return;
+        const levels = node.dataset.levels;
+        const visible = !levels || levels.split(" ").includes(level);
+        node.style.display = visible ? "" : "none";
+      });
+      edgeIds.forEach((id) => {
+        const edge = document.querySelector("#" + id);
+        if (!edge) return;
+        const target = id.replace(/^edge-(orch-)?/, "").replace(/-mcp$/, "");
+        const node = document.querySelector("#node-" + target);
+        const levels = node && node.dataset.levels;
+        const visible = !levels || levels.split(" ").includes(level);
+        edge.style.display = visible ? "" : "none";
+      });
+    }
+
+    function startLevel(index, scoreRun = true) {
+      game.level = index;
+      game.scoringEnabled = scoreRun;
+      game.levelCalls = 0;
+      game.levelScore = 0;
+      game.levelBlocked = 0;
+      game.levelDone = false;
+      game.levelWon = false;
+      game.regrant = false;
+      game.sawDenial = false;
+      graphEls.winBanner.classList.remove("show");
+      graphEls.regrant.hidden = true;
+      hideToast();
+      graph.agents.summarizer.cap = ["doc:read"];
+      graph.agents.summarizer.caveats = [{ type: "path_prefix", value: "/invoices/q4/" }];
+      graph.agents.summarizer.desc = "Least-privilege hop: read-only document access, pinned to the Q4 invoice prefix.";
+      const level = LEVELS[index];
+      graphEls.capability.value = level.goal.capability;
+      graphEls.path.value = level.goal.path;
+      graphEls.actor.value = "orchestrator";
+      clearGraphState();
+      graphEls.log.innerHTML = `<span class="t-dim">Level ${index + 1} loaded.</span>\n\n<span class="t-dim">${level.hint}</span>`;
+      setStatus("idle", "Pick an agent and send a request.");
+      selectNode("orchestrator");
+      applyLevelVisibility();
+      renderHud();
+      renderCaps();
+      renderHops();
+    }
+
+    function resetGraph() { startLevel(game.level, true); }
+
+    function restartRun() {
+      game.score = 0;
+      game.blocked = 0;
+      startLevel(0);
+    }
+
+    nodeIds.forEach((id) => {
+      const node = document.querySelector("#node-" + id);
+      node.addEventListener("click", () => selectNode(id));
+      node.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(id); }
+      });
+    });
+    graphEls.actor.addEventListener("change", () => selectNode(graphEls.actor.value));
+    graphEls.run.addEventListener("click", runGraph);
+    graphEls.reset.addEventListener("click", resetGraph);
+    graphEls.regrant.addEventListener("click", mintRegrant);
+    graphEls.winNext.addEventListener("click", () => {
+      if (!game.levelWon) {
+        startLevel(game.level, true);
+        return;
+      }
+      if (game.level + 1 < LEVELS.length) startLevel(game.level + 1, true);
+      else restartRun();
+    });
+    graphEls.winReplay.addEventListener("click", () => startLevel(game.level, false));
+    startLevel(0);
+  </script>
+</body>
+</html>

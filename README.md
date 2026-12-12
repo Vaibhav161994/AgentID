@@ -227,6 +227,7 @@ AgentID/
 ├── CHANGELOG.md                # release history
 ├── RELEASING.md                # how packages are versioned and published
 ├── docs/
+│   ├── index.html              # published documentation site + Mission Control demo
 │   ├── diagrams/               # conceptual ecosystem diagram
 │   ├── launch/                 # announcement drafts (not yet posted)
 │   └── validation/             # external reviewer kit and feedback log
@@ -244,9 +245,11 @@ AgentID/
 
 ## Run the demos
 
-Explore the [interactive visual demo](examples/visual-demo/README.md) in a browser
-for the passport, delegation, and local-verification flow. It illustrates
-predefined outcomes; the examples below perform real cryptographic verification.
+Open [`docs/index.html`](docs/index.html) in a browser for the full documentation
+site, including the playable **Mission Control** demo of passport issuance,
+delegation attenuation, and local verification at the MCP boundary. It
+illustrates predefined outcomes; the examples below perform real cryptographic
+verification.
 
 ```bash
 # A2A delegation attenuation
