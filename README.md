@@ -1,52 +1,73 @@
+<div align="center">
+
 # AgentID
 
-**Vendor-neutral cryptographic identity, attestation, and delegation for AI agents (MCP & A2A).**
+**Vendor-neutral cryptographic identity, attestation, and delegation for AI agents.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Spec: v0.2](https://img.shields.io/badge/spec-v0.2-informational.svg)](SPEC.md)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](sdks/python)
+[![TypeScript](https://img.shields.io/badge/typescript-5.0%2B-blue.svg)](sdks/typescript)
 
-**📖 Documentation site: <https://vaibhav161994.github.io/AgentID/>** — start here
-for the protocol overview, quickstart, and the interactive Mission Control demo.
-The site has a version switcher (v0.2 latest, v0.1 archived). Come back to this
-repository when you want to read or run the code.
+**📖 Documentation: <https://vaibhav161994.github.io/AgentID/>**
 
-AgentID gives agents a local, verifiable identity and a way to delegate authority
-that **narrows at every hop** — so a verifier can enforce least privilege
-locally, with no cloud IAM round-trip. Performance is not yet benchmarked.
+</div>
 
-![AgentID identity and authorization ecosystem](docs/diagrams/agentid-ecosystem.svg)
+---
 
-The diagram is a conceptual overview of how signed credentials move through MCP
-and A2A requests. See [ARCHITECTURE.md](ARCHITECTURE.md) for trust boundaries
-and [SPEC.md](SPEC.md) for the normative protocol.
+Just heard of AgentID? Start at the **[documentation site](https://vaibhav161994.github.io/AgentID/)** —
+it covers the protocol overview, quickstart, and an interactive demo. Come back
+to this repository when you want to read or run the code.
 
-## The problem
+This repository contains:
 
-As multi-agent systems and MCP tools scale, traditional cloud IAM breaks down:
+- **[SPEC.md](SPEC.md)** — the normative v0.2 wire protocol and cryptography.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — high-level design and trust boundaries.
+- **[THREAT_MODEL.md](THREAT_MODEL.md)** — security goals and known limitations.
+- **[sdks/](sdks)** — reference SDKs for Python and TypeScript.
+- **[middleware/](middleware)** — drop-in MCP authorization middleware.
+- **[examples/](examples)** — an end-to-end secured MCP server and client.
+
+## With AgentID, agents can
+
+- **Prove who they are** with an Ed25519-signed Agent Passport issued locally at
+  startup — no cloud IAM round-trip.
+- **Delegate authority that narrows at every hop**, so a sub-agent can never hold
+  more capability than the task it was given.
+- **Enforce least privilege locally** at the MCP tool boundary, before the
+  handler runs, using pre-provisioned trusted keys.
+- **Carry identity across MCP and A2A** as a transport-agnostic credential
+  (`X-Agent-Passport`, `X-Delegation-Chain`).
+- **Revoke and replay-protect** with local-first revocation lists, per-request
+  nonces, and optional proof-of-possession.
+
+## Why AgentID?
+
+Multi-agent systems and MCP tools are scaling faster than the identity model
+underneath them. Traditional cloud IAM assumes a small number of long-lived
+workloads with a central policy authority; agent topologies are dynamic,
+multi-hop, and often cross-cloud.
 
 - Static API keys leak and are over-scoped.
 - Multi-hop delegation has no cryptographic boundary.
 - A sub-agent may receive more tool authority than its task requires.
 - Cross-cloud enforcement is inconsistent at runtime.
 
-## The solution
-
-AgentID provides lightweight, decentralized workload identity inspired by SPIFFE
-and Macaroon-style capability attenuation:
-
-- **Agent Passports** (`X-Agent-Passport`): Ed25519-signed JWTs issued locally at
-  startup. No cloud dependency.
-- **Delegation Chains** (`X-Delegation-Chain`): signed multi-hop grants that
-  restrict capabilities as tasks pass from an issuer to an orchestrator and
-  sub-agent.
-- **Local MCP Middleware**: verify identity and enforce tool-level guardrails
-  locally, before the handler runs.
+AgentID's goals are to make delegation **verifiable offline**, **attenuating by
+construction**, and **enforceable at the tool boundary** — while staying small
+enough to implement in an afternoon.
 
 ## How AgentID fits
 
 AgentID is a draft application-layer protocol for agent identity and delegated
 capabilities; it complements existing authentication and workload identity rather
 than replacing them.
+
+![AgentID identity and authorization ecosystem](docs/diagrams/agentid-ecosystem.svg)
+
+The diagram is a conceptual overview of how signed credentials move through MCP
+and A2A requests. See [ARCHITECTURE.md](ARCHITECTURE.md) for trust boundaries
+and [SPEC.md](SPEC.md) for the normative protocol.
 
 | Approach | What it provides | Where AgentID fits |
 | --- | --- | --- |
@@ -58,6 +79,16 @@ than replacing them.
 See [SPEC.md](SPEC.md) for the exact wire format and [THREAT_MODEL.md](THREAT_MODEL.md)
 for limitations. MCP and A2A are transports and ecosystems that can carry these
 credentials; neither currently requires AgentID as a standard.
+
+## Getting started
+
+- 📖 **[Documentation site](https://vaibhav161994.github.io/AgentID/)** — protocol overview, quickstart, interactive demo.
+- 📐 **[SPEC.md](SPEC.md)** — the normative v0.2 specification.
+- 🐍 **[Python SDK](sdks/python)** — `pip install agentid-core agentid-mcp`.
+- 🟦 **[TypeScript SDK](sdks/typescript)** — `npm install agentid-core agentid-mcp`.
+- 🔌 **[MCP middleware](middleware)** — drop-in authorization for MCP servers.
+- 🧪 **[End-to-end example](examples/mcp-secured-server)** — a real secured MCP server and client.
+- 📦 **[PyPI](https://pypi.org/project/agentid-core/)** · **[npm](https://www.npmjs.com/package/agentid-core)** — published packages.
 
 ## 30-second proof
 
@@ -274,6 +305,20 @@ cd middleware/mcp-python && pip install -e ../../sdks/python -e ".[dev]" && pyte
 cd sdks/typescript && npm install && npm run build && cd ../..
 cd middleware/mcp-ts && npm install && npm test
 ```
+
+## Contributing
+
+AgentID is an early draft and feedback is the most valuable contribution right
+now. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose protocol changes,
+report security issues, and run the test suites. Protocol changes are discussed
+in issues before they land in [SPEC.md](SPEC.md).
+
+## About
+
+AgentID is an open draft protocol released under the [MIT License](LICENSE).
+It is not affiliated with or endorsed by the MCP or A2A projects; it is designed
+to interoperate with both. Release history is in [CHANGELOG.md](CHANGELOG.md) and
+the publishing process is in [RELEASING.md](RELEASING.md).
 
 ## Status
 
