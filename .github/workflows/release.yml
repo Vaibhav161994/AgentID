@@ -140,11 +140,11 @@ jobs:
           name: npm-dist
           path: dist
       - name: Publish agentid-core
-        run: npm publish ./dist/agentid-core-*.tgz --provenance --access public
+        run: npm publish "$PWD"/dist/agentid-core-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish agentid-mcp
-        run: npm publish ./dist/agentid-mcp-*.tgz --provenance --access public
+        run: npm publish "$PWD"/dist/agentid-mcp-*.tgz --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
