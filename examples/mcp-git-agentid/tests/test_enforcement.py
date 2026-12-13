@@ -146,9 +146,27 @@ def test_undelegated_root_capability_is_denied(enforcement):
 
 
 def _server_available() -> bool:
-    import importlib.util
+    """Whether the reference git MCP server can actually be launched here.
 
-    return shutil.which("uvx") is not None or importlib.util.find_spec("mcp_server_git") is not None
+    A static ``find_spec`` check is not enough: ``server_parameters()`` may
+    launch a different interpreter than the one running the tests, so probe
+    the real command instead.
+    """
+    import subprocess
+
+    from demo import server_parameters
+
+    params = server_parameters()
+    command = shutil.which(params.command) or params.command
+    try:
+        probe = subprocess.run(
+            [command, *params.args, "--help"],
+            capture_output=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return probe.returncode == 0
 
 
 @pytest.mark.skipif(not _server_available(), reason="mcp-server-git is not installed")

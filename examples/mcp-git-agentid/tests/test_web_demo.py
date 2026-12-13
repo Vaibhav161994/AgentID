@@ -115,6 +115,37 @@ def test_replay_payload_is_defined_before_the_ui_script_runs(tmp_path):
 # ---- live endpoints -------------------------------------------------------
 
 
+def _git_server_available() -> bool:
+    """Whether the reference git MCP server can actually be launched here.
+
+    The live tests drive a real ``mcp-server-git`` subprocess, so they only
+    mean something where that server is installed. CI installs the example
+    without it, so skip rather than fail there.
+    """
+    import shutil
+    import subprocess
+
+    from demo import server_parameters
+
+    params = server_parameters()
+    command = shutil.which(params.command) or params.command
+    try:
+        probe = subprocess.run(
+            [command, *params.args, "--help"],
+            capture_output=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return probe.returncode == 0
+
+
+requires_git_server = pytest.mark.skipif(
+    not _git_server_available(),
+    reason="mcp-server-git is not installed; live endpoint tests need it",
+)
+
+
 @pytest.fixture(scope="module")
 def server():
     """A real server on an ephemeral port, torn down after the module."""
@@ -165,6 +196,7 @@ def test_step_rejects_a_non_integer_index(server):
     assert excinfo.value.code == 400
 
 
+@requires_git_server
 def test_steps_share_one_session_so_replay_and_revocation_are_detected(server):
     """The whole point of session state: step 3 sees the nonce step 2 spent."""
     session_id = json.loads(_get(f"{server}/api/start"))["session_id"]
@@ -186,6 +218,7 @@ def test_steps_share_one_session_so_replay_and_revocation_are_detected(server):
     ]
 
 
+@requires_git_server
 def test_each_step_ends_with_its_own_done_frame(server):
     session_id = json.loads(_get(f"{server}/api/start"))["session_id"]
     for index in range(4):

@@ -60,6 +60,7 @@ jobs:
       - name: Install example dependencies
         run: |
           python -m pip install -e './sdks/python' -e './middleware/mcp-python' -e './examples/mcp-git-agentid[test]'
+          python -m pip install 'mcp-server-git>=2025.1.1'
       - name: Seed the demo repository
         run: bash examples/mcp-git-agentid/setup_demo_repo.sh
       - name: Test the enforcement point
