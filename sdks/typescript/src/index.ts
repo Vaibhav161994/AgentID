@@ -55,4 +55,4 @@ export type { RevocationListClaims } from "./revocation.js";
 export { verifyRequest } from "./verifier.js";
 export type { KeyResolver, VerificationResult, VerifyRequestOptions } from "./verifier.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.0-alpha.1";

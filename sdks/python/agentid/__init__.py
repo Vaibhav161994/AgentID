@@ -44,7 +44,7 @@ from .revocation import (
 )
 from .verifier import VerificationResult, verify_request
 
-__version__ = "0.2.0"
+__version__ = "0.2.0a1"
 
 __all__ = [
     "AgentIDError",

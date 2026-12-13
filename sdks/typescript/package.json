@@ -1,6 +1,6 @@
 {
   "name": "agentid-core",
-  "version": "0.2.0",
+  "version": "0.2.0-alpha.1",
   "description": "Vendor-neutral cryptographic identity and delegation for AI agents (MCP & A2A).",
   "license": "MIT",
   "repository": {

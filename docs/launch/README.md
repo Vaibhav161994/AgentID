@@ -91,7 +91,7 @@ DENIED sql_write: AGENTID_CAVEAT_UNSATISFIED
 
 ## Pre-launch checklist
 
-- [x] Confirm package ownership and publish `v0.2.0` to PyPI and npm.
+- [x] Confirm package ownership and publish `v0.2.0-alpha.1` to PyPI and npm.
 - [x] Replace link placeholders with real URLs.
 - [ ] Record and commit the terminal cast.
 - [x] Re-read [THREAT_MODEL.md](../../THREAT_MODEL.md) and confirm every claim in

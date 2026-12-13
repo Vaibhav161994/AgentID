@@ -74,7 +74,7 @@ confused-deputy and verifier-bypass gaps.
   proof-of-possession, and nonce checks.
 - `THREAT_MODEL.md`: revocation, replay, and argument-scope threats moved from
   residual to addressed.
-- SDK and middleware versions bumped to `0.2.0`.
+- SDK and middleware versions bumped to `0.2.0-alpha.1`.
 
 ### Tests
 

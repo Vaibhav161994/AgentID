@@ -1,6 +1,6 @@
 # AgentID v0.2 Specification
 
-Status: **Draft** · Version: **0.2.0** · License: MIT
+Status: **Draft** · Version: **0.2.0-alpha.1** · License: MIT
 
 This document is the normative wire protocol and cryptographic specification for
 AgentID. It defines how agents prove identity (Passports) and how authority is
