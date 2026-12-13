@@ -2,8 +2,6 @@
 
 <img src="docs/assets/logo-mark.png" alt="AgentID" width="120">
 
-# AgentID
-
 **Vendor-neutral cryptographic identity, attestation, and delegation for AI agents.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
