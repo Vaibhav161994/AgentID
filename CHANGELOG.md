@@ -36,6 +36,11 @@ inherited caveat continues to work unchanged.
 - Conceptual ecosystem diagram (`docs/diagrams/agentid-ecosystem.svg`).
 - End-to-end MCP secured-server example (`examples/mcp-secured-server/`) showing
   allowed reads, denied writes, and caveat enforcement over real MCP stdio.
+- AgentID enforcement point example in front of the unmodified official `mcp-server-git`
+  reference server (`examples/mcp-git-agentid/`), with a side-by-side TUI that runs
+  the same client with and without AgentID in the path, plus a linear walkthrough
+  showing a real delegated `git_diff`, a blocked out-of-allowlist tool, a blocked
+  nonce replay, and a blocked revoked hop.
 - Tag-triggered release workflow for PyPI and npm (`.github/workflows/release.yml`).
 - `CHANGELOG.md`, `RELEASING.md`, launch drafts, and an external validation kit.
 - Measured clean-environment time-to-first-verification (~5s on macOS with a

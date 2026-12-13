@@ -1,0 +1,54 @@
+event: start
+data: {"session_id":"1cf9e8779ab34fafb40b7f8d72f273aa","scenarios":[{"id":"out-of-scope","label":"Out-of-scope tool","context":"Sub-agent calls git_commit, but its hop only delegates ['git_diff'].","problem":"The sub-agent asks for git_commit. Nothing in the MCP path checks whether it was ever granted that.","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","tool":"git_commit"},{"id":"scoped-diff","label":"Legitimate scoped diff","context":"Sub-agent calls git_diff within its delegated scope.","problem":"A legitimate-looking call still needs bounded authority: who delegated it, to whom, and for which tool.","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","tool":"git_diff"},{"id":"replay","label":"Replay of the same hop nonce","context":"The same hop is presented twice; the nonce was already used.","problem":"The client sends the same request again. Without protocol state, the server sees another valid-looking diff call.","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","tool":"git_diff"},{"id":"revoked","label":"Revoked hop","context":"The hop's jti is revoked; the credential stops working immediately.","problem":"The left path has no active withdrawal check: a still-valid credential can keep reaching the server until expiry.","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","tool":"git_diff"}],"credentials":{"passport":{"aud":"mcp://git.acme.internal","cap":["tool:git_commit","tool:git_diff","tool:git_log","tool:git_status"],"cnf":{"jkt":"mPIeGluSG1QY3sHEPkbllJaqgg3btILx2jSAW1Fw6Wk"},"exp":1797188515,"iat":1797188455,"iss":"did:agentid:org:acme","jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:orchestrator-01"},"hops":[{"aud":"mcp://git.acme.internal","cap":["tool:git_diff"],"cav":[{"type":"tool_allowlist","value":["git_diff"]},{"type":"nonce","value":"8ebc5113-653e-49a6-a24c-16a6d46e31f4"}],"exp":1797188515,"hop":0,"iat":1797188455,"iss":"did:agentid:agent:orchestrator-01","jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","parent_jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:reviewer-subagent"}],"leaf":{"aud":"mcp://git.acme.internal","cap":["tool:git_diff"],"cav":[{"type":"tool_allowlist","value":["git_diff"]},{"type":"nonce","value":"8ebc5113-653e-49a6-a24c-16a6d46e31f4"}],"exp":1797188515,"hop":0,"iat":1797188455,"iss":"did:agentid:agent:orchestrator-01","jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","parent_jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:reviewer-subagent"},"nonce":"8ebc5113-653e-49a6-a24c-16a6d46e31f4","hop_jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","chain_header":"WyJleUpoYkdjaU9pSkZaRVJUUVNJc0luUjVjQ0k2SWtwWFZDSjkuZXlKaGRXUWlPaUp0WTNBNkx5OW5hWFF1WVdOdFpTNXBiblJsY201aGJDSXNJbU5oY0NJNld5SjBiMjlzT21kcGRGOWthV1ptSWwwc0ltTmhkaUk2VzNzaWRIbHdaU0k2SW5SdmIyeGZZV3hzYjNkc2FYTjBJaXdpZG1Gc2RXVWlPbHNpWjJsMFgyUnBabVlpWFgwc2V5SjBlWEJsSWpvaWJtOXVZMlVpTENKMllXeDFaU0k2SWpobFltTTFNVEV6TFRZMU0yVXRORGxoTmkxaE1qUmpMVEUyWVRaa05EWmxNekZtTkNKOVhTd2laWGh3SWpveE56azNNVGc0TlRFMUxDSm9iM0FpT2pBc0ltbGhkQ0k2TVRjNU56RTRPRFExTlN3aWFYTnpJam9pWkdsa09tRm5aVzUwYVdRNllXZGxiblE2YjNKamFHVnpkSEpoZEc5eUxUQXhJaXdpYW5ScElqb2lZakpsT1RJd04ySXRPR05rT1MwME1qWmxMV0l4T0dJdE4yWmlZVEUzWmpGaU1UazVJaXdpY0dGeVpXNTBYMnAwYVNJNklqa3lOamxsWkRBNUxURmxZMll0TkdReFppMDRPVGswTFRVMU5XTTNNak0xTldGalpTSXNJbk4xWWlJNkltUnBaRHBoWjJWdWRHbGtPbUZuWlc1ME9uSmxkbWxsZDJWeUxYTjFZbUZuWlc1MEluMC5ORkV2Yy1NcFl0dWtfYV9tWWtwcnBjZ2x0N0NqMkc1MHVxRGRyYmxaVV83aVpSTmc0cm9ldzlfMnBXeGRQb05sOW9GSzZsdWEzMjJzSDVpRVZGb3JEQSJd","passport_token":"eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJtY3A6Ly9naXQuYWNtZS5pbnRlcm5hbCIsImNhcCI6WyJ0b29sOmdpdF9jb21taXQiLCJ0b29sOmdpdF9kaWZmIiwidG9vbDpnaXRfbG9nIiwidG9vbDpnaXRfc3RhdHVzIl0sImNuZiI6eyJqa3QiOiJtUEllR2x1U0cxUVkzc0hFUGtibGxKYXFnZzNidElMeDJqU0FXMUZ3NldrIn0sImV4cCI6MTc5NzE4ODUxNSwiaWF0IjoxNzk3MTg4NDU1LCJpc3MiOiJkaWQ6YWdlbnRpZDpvcmc6YWNtZSIsImp0aSI6IjkyNjllZDA5LTFlY2YtNGQxZi04OTk0LTU1NWM3MjM1NWFjZSIsInN1YiI6ImRpZDphZ2VudGlkOmFnZW50Om9yY2hlc3RyYXRvci0wMSJ9.8U10DTJnjx93JmZwa-PVOUcOzQTWhY40vTpURMYZH0GRswZDyF_80MGVL7DoTBqryvabL1Mf7HxCvKbVJODrBA"},"verify_stages":["sig","exp","aud","cap","caveats","nonce","revoke"],"repo_path":"/tmp/agentid-demo/demo-repo","capability":"tool:git_diff"}
+
+event: step_start
+data: {"index":0,"id":"out-of-scope","label":"Out-of-scope tool","context":"Sub-agent calls git_commit, but its hop only delegates ['git_diff'].","problem":"The sub-agent asks for git_commit. Nothing in the MCP path checks whether it was ever granted that.","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","tool":"git_commit"}
+
+event: lane
+data: {"index":0,"lane":"without","tool":"git_commit","status":"allowed","reached_server":true,"detail":"Error executing tool git_commit: No changes staged for commit. Use git_add to stage changes first; git_status shows what is currently staged.","is_error":true,"latency_ms":30.6}
+
+event: lane
+data: {"index":0,"lane":"with","tool":"git_commit","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","status":"blocked","reached_server":false,"code":"AGENTID_CAVEAT_UNSATISFIED","detail":"tool 'git_commit' not in allowlist","latency_ms":0.32}
+
+event: done
+data: {"index":0,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."}
+
+event: step_start
+data: {"index":1,"id":"scoped-diff","label":"Legitimate scoped diff","context":"Sub-agent calls git_diff within its delegated scope.","problem":"A legitimate-looking call still needs bounded authority: who delegated it, to whom, and for which tool.","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","tool":"git_diff"}
+
+event: lane
+data: {"index":1,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":42.97}
+
+event: lane
+data: {"index":1,"lane":"with","tool":"git_diff","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","status":"allowed","reached_server":true,"code":"AGENTID_VERIFIED","detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","latency_ms":0.35}
+
+event: done
+data: {"index":1,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."}
+
+event: step_start
+data: {"index":2,"id":"replay","label":"Replay of the same hop nonce","context":"The same hop is presented twice; the nonce was already used.","problem":"The client sends the same request again. Without protocol state, the server sees another valid-looking diff call.","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","tool":"git_diff"}
+
+event: lane
+data: {"index":2,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":42.88}
+
+event: lane
+data: {"index":2,"lane":"with","tool":"git_diff","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","status":"blocked","reached_server":false,"code":"AGENTID_REPLAY_DETECTED","detail":"nonce has already been used","latency_ms":0.33}
+
+event: revoked
+data: {"hop_jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199"}
+
+event: done
+data: {"index":2,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."}
+
+event: step_start
+data: {"index":3,"id":"revoked","label":"Revoked hop","context":"The hop's jti is revoked; the credential stops working immediately.","problem":"The left path has no active withdrawal check: a still-valid credential can keep reaching the server until expiry.","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","tool":"git_diff"}
+
+event: lane
+data: {"index":3,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":43.85}
+
+event: lane
+data: {"index":3,"lane":"with","tool":"git_diff","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","status":"blocked","reached_server":false,"code":"AGENTID_REVOKED","detail":"delegation hop has been revoked","latency_ms":0.3}
+
+event: done
+data: {"index":3,"last":true,"message":"Same client, same server. Only the right lane had a protocol in the path."}
+

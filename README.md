@@ -28,7 +28,8 @@ This repository contains:
 - **[THREAT_MODEL.md](THREAT_MODEL.md)** — security goals and known limitations.
 - **[sdks/](sdks)** — reference SDKs for Python and TypeScript.
 - **[middleware/](middleware)** — drop-in MCP authorization middleware.
-- **[examples/](examples)** — an end-to-end secured MCP server and client.
+- **[examples/](examples)** — end-to-end secured MCP server and client, plus an
+  AgentID enforcement point in front of the official `mcp-server-git` reference server.
 
 ## With AgentID, agents can
 
@@ -273,7 +274,8 @@ AgentID/
 │   ├── mcp-python/             # agentid-mcp (Python)
 │   └── mcp-ts/                 # agentid-mcp (TypeScript)
 └── examples/
-    └── mcp-secured-server/     # end-to-end MCP tool authorization demo
+    ├── mcp-secured-server/     # end-to-end MCP tool authorization demo
+    └── mcp-git-agentid/       # AgentID enforcement point in front of mcp-server-git
 ```
 
 ## Run the demo
@@ -289,6 +291,31 @@ python3.12 -m venv examples/mcp-secured-server/.venv
 examples/mcp-secured-server/.venv/bin/python -m pip install -e ./sdks/python -e ./middleware/mcp-python -e './examples/mcp-secured-server[test]'
 examples/mcp-secured-server/.venv/bin/python examples/mcp-secured-server/client.py
 ```
+
+A second example puts the enforcement point in front of the **unmodified** official
+`mcp-server-git` reference server. It runs the same client twice — once with no
+AgentID in the path, once with the enforcement point authorizing each call — so
+you can see the difference side by side:
+
+```bash
+# AgentID enforcement point in front of mcp-server-git (Python 3.10+)
+python3.12 -m venv examples/mcp-git-agentid/.venv
+examples/mcp-git-agentid/.venv/bin/python -m pip install -e ./sdks/python -e ./middleware/mcp-python -e './examples/mcp-git-agentid[test]'
+./examples/mcp-git-agentid/setup_demo_repo.sh
+
+# Side-by-side TUI: without AgentID vs. with AgentID.
+examples/mcp-git-agentid/.venv/bin/python examples/mcp-git-agentid/tui.py
+
+# Linear walkthrough that also prints the decoded credential claims.
+examples/mcp-git-agentid/.venv/bin/python examples/mcp-git-agentid/demo.py
+```
+
+Without AgentID, an out-of-scope `git_commit` reaches the server and is only
+stopped by git's own error. With AgentID it is denied at the protocol boundary
+before the tool runs — along with a replayed nonce and a revoked hop.
+
+A recorded take is available at `agentid-git-agentid-demo.cast` in the repository
+root; play it with `asciinema play agentid-git-agentid-demo.cast`.
 
 ## Development
 

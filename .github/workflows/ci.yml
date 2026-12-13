@@ -49,6 +49,31 @@ jobs:
       - name: Run MCP demo
         run: python examples/mcp-secured-server/client.py
 
+  mcp-git-agentid:
+    name: MCP git AgentID example
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install example dependencies
+        run: |
+          python -m pip install -e './sdks/python' -e './middleware/mcp-python' -e './examples/mcp-git-agentid[test]'
+      - name: Seed the demo repository
+        run: bash examples/mcp-git-agentid/setup_demo_repo.sh
+      - name: Test the enforcement point
+        working-directory: examples/mcp-git-agentid
+        run: python -m pytest tests
+      - name: Run the CLI walkthrough
+        working-directory: examples/mcp-git-agentid
+        run: python demo.py
+      - name: Build the static replay page
+        working-directory: examples/mcp-git-agentid
+        run: |
+          python web_demo.py --build-replay tests/data/transcript.sse /tmp/replay.html
+          test -s /tmp/replay.html
+
   typescript:
     name: TypeScript Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest

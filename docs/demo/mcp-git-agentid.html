@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentID — MCP authorization demo</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a2e;
+    --panel-2: #0e1526;
+    --line: #24304d;
+    --text: #e8edf7;
+    --dim: #8b9ac0;
+    --cyan: #35d6e8;
+    --green: #3ddc84;
+    --red: #ff5c6c;
+    --amber: #ffc857;
+    --violet: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 50% -10%, #16203a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 16px 22px 22px;
+  }
+  h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  h1 .brand { color: var(--cyan); }
+  .sub { color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .controls { display: flex; gap: 10px; align-items: center; }
+  button {
+    font: inherit; font-weight: 600; font-size: 13px;
+    padding: 7px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    transition: transform .08s ease, border-color .15s ease, background .15s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--cyan); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(180deg, #1d6f7d, #14505c); border-color: #2b8fa0; }
+  .pill {
+    font-family: var(--mono); font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); background: var(--panel-2);
+  }
+
+  /* ---- lanes ---- */
+  .lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+  @media (max-width: 900px) { .lanes { grid-template-columns: 1fr; } }
+  .lane {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 11px 14px 13px; position: relative; overflow: hidden;
+  }
+  .lane.without { border-top: 3px solid var(--amber); }
+  .lane.with { border-top: 3px solid var(--cyan); }
+  .lane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .lane-title { font-weight: 700; font-size: 14px; letter-spacing: .3px; }
+  .lane.without .lane-title { color: var(--amber); }
+  .lane.with .lane-title { color: var(--cyan); }
+  .lane-note { color: var(--dim); font-size: 12px; }
+
+  /* the wire: three nodes and the packet that travels between them */
+  .wire { display: flex; align-items: center; gap: 0; margin: 11px 0 4px; }
+  .node {
+    font-family: var(--mono); font-size: 11px; text-align: center;
+    padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--dim); white-space: nowrap; flex: 0 0 auto;
+  }
+  .node.active { border-color: var(--cyan); color: var(--text); box-shadow: 0 0 0 3px rgba(53,214,232,.12); }
+  .node.shield { border-color: var(--violet); color: var(--violet); }
+  .node.shield.hit { box-shadow: 0 0 0 3px rgba(167,139,250,.18); }
+  .node.server.hit { border-color: var(--green); color: var(--green); box-shadow: 0 0 0 3px rgba(61,220,132,.14); }
+  .node.server.miss { border-color: var(--red); color: var(--red); }
+  .track { position: relative; flex: 1 1 auto; height: 26px; min-width: 34px; }
+  .track::before {
+    content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 2px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+    transform: translateY(-50%);
+  }
+  /* The packet is a glowing capsule with a comet tail and a direction chevron,
+     so it reads as a signed message in flight rather than a decorative dot. */
+  .packet {
+    position: absolute; top: 50%; left: 0; width: 30px; height: 13px;
+    border-radius: 7px; opacity: 0;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(180deg, #8ff0ff, var(--cyan) 55%, #12a6bd);
+    box-shadow:
+      0 0 0 1px rgba(53,214,232,.55),
+      0 0 12px rgba(53,214,232,.75),
+      0 0 26px rgba(53,214,232,.35);
+  }
+  /* bright core highlight */
+  .packet::before {
+    content: ""; position: absolute; inset: 2px 4px auto 4px; height: 3px;
+    border-radius: 3px; background: rgba(255,255,255,.75);
+  }
+  /* comet tail trailing behind the direction of travel */
+  .packet::after {
+    content: ""; position: absolute; top: 50%; right: 100%; width: 54px; height: 5px;
+    border-radius: 3px; transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, rgba(53,214,232,.15) 35%, rgba(53,214,232,.85));
+    filter: blur(.4px);
+  }
+  .packet.go { animation: travel .62s cubic-bezier(.4,0,.2,1) forwards; }
+  .packet.stop { animation: travel .34s cubic-bezier(.4,0,.2,1) forwards; }
+  .packet.blocked {
+    background: linear-gradient(180deg, #ffb3bb, var(--red) 55%, #c22a3c);
+    box-shadow:
+      0 0 0 1px rgba(255,92,108,.6),
+      0 0 12px rgba(255,92,108,.8),
+      0 0 26px rgba(255,92,108,.4);
+  }
+  .packet.blocked::after {
+    background: linear-gradient(90deg, transparent, rgba(255,92,108,.15) 35%, rgba(255,92,108,.85));
+  }
+  @keyframes travel { from { left: 0; opacity: 1; } to { left: var(--to, 100%); opacity: 1; } }
+  .packet.fade { animation: travel .34s ease forwards, fadeout .3s ease .34s forwards; }
+  @keyframes fadeout { to { opacity: 0; } }
+  /* A blocked packet slams into the shield and bounces back, then fizzles. */
+  .packet.recoil { animation: recoil .5s cubic-bezier(.34,1.4,.64,1) forwards; }
+  @keyframes recoil {
+    0% { left: var(--to, 100%); opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    18% { left: var(--to, 100%); opacity: 1; transform: translate(-50%, -50%) scale(1.45); }
+    60% { left: calc(var(--to, 100%) - 11%); opacity: 1; transform: translate(-50%, -50%) scale(.9); }
+    100% { left: calc(var(--to, 100%) - 8%); opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  }
+  /* impact ring that flashes where the packet hit the shield */
+  .impact {
+    position: absolute; top: 50%; left: var(--to, 100%); width: 14px; height: 14px;
+    border-radius: 50%; border: 2px solid var(--red); opacity: 0;
+    transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .impact.hit { animation: impact .5s ease-out forwards; }
+  @keyframes impact {
+    0% { opacity: .95; width: 14px; height: 14px; border-width: 3px; }
+    100% { opacity: 0; width: 62px; height: 62px; border-width: 1px; }
+  }
+
+  /* ---- scenario rows ---- */
+  .rows { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+  .row {
+    border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+    background: var(--panel-2); opacity: .38; transition: opacity .25s ease, border-color .25s ease, box-shadow .25s ease;
+  }
+  .row.live { opacity: 1; border-color: #3a4a72; }
+  .row.done { opacity: 1; }
+  .row.active {
+    opacity: 1; border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(53,214,232,.13);
+  }
+  .lane.without .row.active { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255,200,87,.13); }
+  .row-top { display: flex; align-items: center; gap: 8px; }
+  .mark { font-weight: 700; width: 14px; text-align: center; }
+  .mark.ok { color: var(--green); }
+  .mark.no { color: var(--red); }
+  .mark.wait { color: var(--dim); }
+  .row-label { font-weight: 600; font-size: 13px; }
+  .badge {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .4px;
+    padding: 2px 8px; border-radius: 999px; margin-left: auto; white-space: nowrap;
+  }
+  .badge.ok { background: rgba(61,220,132,.14); color: var(--green); border: 1px solid rgba(61,220,132,.4); }
+  .badge.no { background: rgba(255,92,108,.14); color: var(--red); border: 1px solid rgba(255,92,108,.42); }
+  .badge.wait { background: rgba(139,154,192,.12); color: var(--dim); border: 1px solid var(--line); }
+  .row-detail {
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim); margin-top: 4px;
+    word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .row-detail.expanded { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .row-detail.err { color: var(--amber); }
+  .row-meta { font-family: var(--mono); font-size: 10.5px; color: #6d7ba0; margin-top: 3px; }
+  .reached { font-weight: 600; }
+  .reached.yes { color: var(--green); }
+  .reached.no { color: var(--red); }
+  .note { color: var(--dim); font-style: italic; }
+  .expand {
+    font-family: var(--mono); font-size: 10.5px; color: var(--cyan); cursor: pointer;
+    margin-left: 8px; border-bottom: 1px dotted rgba(53,214,232,.5);
+  }
+  .expand:hover { color: #7fe6f2; }
+
+  /* ---- active scenario callout ---- */
+  .callout {
+    margin-top: 10px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 9px 14px; min-height: 74px;
+  }
+  .callout-head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 9px;
+  }
+  .callout-head h2 {
+    font-size: 12px; margin: 0; color: var(--violet); letter-spacing: .5px; text-transform: uppercase;
+  }
+  .callout-step {
+    font-family: var(--mono); font-size: 11px; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px;
+  }
+  .callout-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 900px) { .callout-body { grid-template-columns: 1fr; } }
+  .beat { display: grid; grid-template-columns: 74px 1fr; gap: 10px; }
+  .beat .tag { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding-top: 2px; }
+  .beat.problem .tag { color: var(--amber); }
+  .beat.solved .tag { color: var(--green); }
+  .beat .txt { font-size: 13px; color: #c9d4ea; }
+  .beat.problem .txt { color: #e6d3a8; }
+  .beat.solved .txt { color: #b9e8cd; }
+  .callout-idle { color: var(--dim); font-size: 13px; }
+
+  /* ---- compact constructs strip ---- */
+  .strip {
+    margin-top: 9px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 8px 12px;
+  }
+  .strip-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .strip-head h2 {
+    font-size: 12px; margin: 0; color: var(--cyan); letter-spacing: .5px; text-transform: uppercase;
+  }
+  .strip-head .spacer { margin-left: auto; }
+  .strip-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+  .chip {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px;
+    min-width: 0;
+  }
+  .chip .k {
+    font-family: var(--mono); font-size: 10px; color: var(--dim);
+    letter-spacing: .5px; text-transform: uppercase; margin-bottom: 3px;
+  }
+  .chip .v {
+    font-family: var(--mono); font-size: 11px; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .chip .v.good { color: var(--green); }
+  .chip .v.bad { color: var(--red); }
+  .chip .v.warn { color: var(--amber); }
+  .chip.live { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(53,214,232,.1); }
+
+  /* ---- artifacts drawer ---- */
+  .drawer { margin-top: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .drawer-head {
+    display: flex; align-items: center; gap: 10px; padding: 7px 12px; cursor: pointer;
+    border-bottom: 1px solid transparent; user-select: none;
+  }
+  .drawer.open .drawer-head { border-bottom-color: var(--line); }
+  .drawer-head h2 { font-size: 13px; margin: 0; color: var(--cyan); letter-spacing: .4px; text-transform: uppercase; }
+  .drawer-head .chev { margin-left: auto; color: var(--dim); font-size: 12px; transition: transform .2s ease; }
+  .drawer.open .chev { transform: rotate(90deg); }
+  .drawer-body { display: none; padding: 14px 16px 18px; }
+  .drawer.open .drawer-body { display: block; }
+  .attenuation {
+    background: #16202c; border: 1px solid #2a3a4c; border-left: 3px solid #7fd4ff;
+    border-radius: 8px; color: #cfe3f2; font-size: 13px; line-height: 1.6;
+    margin-bottom: 14px; padding: 10px 14px;
+  }
+  .attenuation code { color: #7fd4ff; }
+  .cap-keep { color: #7ee0a8; }
+  .cap-drop { color: #ff9a9a; text-decoration: line-through; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; }
+  .card h3 { font-size: 11px; margin: 0 0 8px; color: var(--dim); letter-spacing: .5px; text-transform: uppercase; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; font-family: var(--mono); font-size: 11.5px; }
+  .kv dt { color: var(--dim); }
+  .kv dd { margin: 0; color: var(--text); word-break: break-all; }
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .stage {
+    font-family: var(--mono); font-size: 10.5px; padding: 3px 8px; border-radius: 6px;
+    border: 1px solid var(--line); color: var(--dim); background: var(--panel-2);
+  }
+  .stage.on { border-color: var(--cyan); color: var(--cyan); background: rgba(53,214,232,.1); }
+  .stage.stop { border-color: var(--red); color: var(--red); background: rgba(255,92,108,.1); }
+  pre {
+    font-family: var(--mono); font-size: 11px; background: #080d18; border: 1px solid var(--line);
+    border-radius: 9px; padding: 10px 12px; overflow-x: auto; margin: 8px 0 0; color: #b9c6e2;
+  }
+  .footer { margin-top: 8px; font-size: 13px; color: var(--dim); }
+  .footer strong { color: var(--text); }
+</style>
+<style>.replay-banner{background:#1b2a3a;border-bottom:1px solid #2f4a63;color:#9fc4e0;font-size:13px;padding:10px 24px;text-align:center}.replay-banner code{color:#7fd4ff}</style>
+</head>
+<body>
+<div class="replay-banner">Static replay of a real run — no backend attached. Every value below was produced by the live <code>mcp-server-git</code> subprocess and the real Ed25519 checks.</div>
+
+<div class="topbar">
+  <div>
+    <h1><span class="brand">AGENTID</span> — MCP authorization demo</h1>
+    <div class="sub">
+      Same client, same unmodified <code>mcp-server-git</code> server — one path protected, one not.
+    </div>
+  </div>
+  <div class="controls">
+    <span class="pill" id="repo-pill">repo: —</span>
+    <button id="next" class="primary">Next step (1/4)</button>
+    <button id="auto">Auto-run all</button>
+    <button id="reset">Reset</button>
+  </div>
+</div>
+
+<div class="lanes">
+  <section class="lane without">
+    <div class="lane-head">
+      <div class="lane-title">WITHOUT AgentID</div>
+      <div class="lane-note">client calls the server directly</div>
+    </div>
+    <div class="wire">
+      <div class="node client">sub-agent</div>
+      <div class="track"><div class="packet" id="pkt-without"></div></div>
+      <div class="node server" id="node-server-without">mcp-server-git</div>
+    </div>
+    <div class="rows" id="rows-without"></div>
+  </section>
+
+  <section class="lane with">
+    <div class="lane-head">
+      <div class="lane-title">WITH AgentID</div>
+      <div class="lane-note">enforcement point authorizes each call</div>
+    </div>
+    <div class="wire">
+      <div class="node client">sub-agent</div>
+      <div class="track"><div class="packet" id="pkt-with"></div><div class="impact" id="impact-with"></div></div>
+      <div class="node shield" id="node-shield">AgentID</div>
+      <div class="track"><div class="packet" id="pkt-with2"></div></div>
+      <div class="node server" id="node-server-with">mcp-server-git</div>
+    </div>
+    <div class="rows" id="rows-with"></div>
+  </section>
+</div>
+
+<section class="callout">
+  <div class="callout-head">
+    <h2>Active scenario</h2>
+    <span class="callout-step" id="callout-step">step 0 / 4</span>
+  </div>
+  <div id="callout-body">
+    <div class="callout-idle">Press <strong>Next step</strong> to run scenario 1, or <strong>Auto-run all</strong> to play the whole sequence.</div>
+  </div>
+</section>
+
+<section class="strip">
+  <div class="strip-head">
+    <h2>AgentID constructs in play</h2>
+    <span class="pill" id="strip-hint">passport · hop · caveats · nonce · revocation</span>
+    <span class="spacer"></span>
+    <button id="drawer-toggle">View raw JSON</button>
+  </div>
+  <div class="strip-grid" id="strip-grid"></div>
+</section>
+
+<section class="drawer" id="drawer">
+  <div class="drawer-head" id="drawer-head">
+    <h2>Decoded credentials</h2>
+    <span class="pill" id="drawer-hint">passport · hop · caveats · nonce · revocation</span>
+    <span class="chev">▶</span>
+  </div>
+  <div class="drawer-body">
+    <div class="attenuation" id="attenuation">Run the demo to see how the hop narrows the root passport.</div>
+    <div class="cards">
+      <div class="card">
+        <h3>Root passport (broad scope)</h3>
+        <dl class="kv" id="kv-passport"></dl>
+      </div>
+      <div class="card">
+        <h3>Delegated hop (narrowed)</h3>
+        <dl class="kv" id="kv-hop"></dl>
+      </div>
+      <div class="card">
+        <h3>Verification order</h3>
+        <div class="stages" id="stages"></div>
+        <div class="row-meta" id="verify-note">Each stage is a real check in the SDK.</div>
+      </div>
+    </div>
+    <pre id="raw-json">Run the demo to populate the decoded payloads.</pre>
+  </div>
+</section>
+
+<div class="footer" id="footer">
+  <strong>Same client, same server.</strong> Only the right lane had a protocol in the path.
+</div>
+
+<script>
+window.AGENTID_REPLAY = [{"event":"start","data":{"session_id":"1cf9e8779ab34fafb40b7f8d72f273aa","scenarios":[{"id":"out-of-scope","label":"Out-of-scope tool","context":"Sub-agent calls git_commit, but its hop only delegates ['git_diff'].","problem":"The sub-agent asks for git_commit. Nothing in the MCP path checks whether it was ever granted that.","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","tool":"git_commit"},{"id":"scoped-diff","label":"Legitimate scoped diff","context":"Sub-agent calls git_diff within its delegated scope.","problem":"A legitimate-looking call still needs bounded authority: who delegated it, to whom, and for which tool.","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","tool":"git_diff"},{"id":"replay","label":"Replay of the same hop nonce","context":"The same hop is presented twice; the nonce was already used.","problem":"The client sends the same request again. Without protocol state, the server sees another valid-looking diff call.","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","tool":"git_diff"},{"id":"revoked","label":"Revoked hop","context":"The hop's jti is revoked; the credential stops working immediately.","problem":"The left path has no active withdrawal check: a still-valid credential can keep reaching the server until expiry.","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","tool":"git_diff"}],"credentials":{"passport":{"aud":"mcp://git.acme.internal","cap":["tool:git_commit","tool:git_diff","tool:git_log","tool:git_status"],"cnf":{"jkt":"mPIeGluSG1QY3sHEPkbllJaqgg3btILx2jSAW1Fw6Wk"},"exp":1797188515,"iat":1797188455,"iss":"did:agentid:org:acme","jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:orchestrator-01"},"hops":[{"aud":"mcp://git.acme.internal","cap":["tool:git_diff"],"cav":[{"type":"tool_allowlist","value":["git_diff"]},{"type":"nonce","value":"8ebc5113-653e-49a6-a24c-16a6d46e31f4"}],"exp":1797188515,"hop":0,"iat":1797188455,"iss":"did:agentid:agent:orchestrator-01","jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","parent_jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:reviewer-subagent"}],"leaf":{"aud":"mcp://git.acme.internal","cap":["tool:git_diff"],"cav":[{"type":"tool_allowlist","value":["git_diff"]},{"type":"nonce","value":"8ebc5113-653e-49a6-a24c-16a6d46e31f4"}],"exp":1797188515,"hop":0,"iat":1797188455,"iss":"did:agentid:agent:orchestrator-01","jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","parent_jti":"9269ed09-1ecf-4d1f-8994-555c72355ace","sub":"did:agentid:agent:reviewer-subagent"},"nonce":"8ebc5113-653e-49a6-a24c-16a6d46e31f4","hop_jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199","chain_header":"WyJleUpoYkdjaU9pSkZaRVJUUVNJc0luUjVjQ0k2SWtwWFZDSjkuZXlKaGRXUWlPaUp0WTNBNkx5OW5hWFF1WVdOdFpTNXBiblJsY201aGJDSXNJbU5oY0NJNld5SjBiMjlzT21kcGRGOWthV1ptSWwwc0ltTmhkaUk2VzNzaWRIbHdaU0k2SW5SdmIyeGZZV3hzYjNkc2FYTjBJaXdpZG1Gc2RXVWlPbHNpWjJsMFgyUnBabVlpWFgwc2V5SjBlWEJsSWpvaWJtOXVZMlVpTENKMllXeDFaU0k2SWpobFltTTFNVEV6TFRZMU0yVXRORGxoTmkxaE1qUmpMVEUyWVRaa05EWmxNekZtTkNKOVhTd2laWGh3SWpveE56azNNVGc0TlRFMUxDSm9iM0FpT2pBc0ltbGhkQ0k2TVRjNU56RTRPRFExTlN3aWFYTnpJam9pWkdsa09tRm5aVzUwYVdRNllXZGxiblE2YjNKamFHVnpkSEpoZEc5eUxUQXhJaXdpYW5ScElqb2lZakpsT1RJd04ySXRPR05rT1MwME1qWmxMV0l4T0dJdE4yWmlZVEUzWmpGaU1UazVJaXdpY0dGeVpXNTBYMnAwYVNJNklqa3lOamxsWkRBNUxURmxZMll0TkdReFppMDRPVGswTFRVMU5XTTNNak0xTldGalpTSXNJbk4xWWlJNkltUnBaRHBoWjJWdWRHbGtPbUZuWlc1ME9uSmxkbWxsZDJWeUxYTjFZbUZuWlc1MEluMC5ORkV2Yy1NcFl0dWtfYV9tWWtwcnBjZ2x0N0NqMkc1MHVxRGRyYmxaVV83aVpSTmc0cm9ldzlfMnBXeGRQb05sOW9GSzZsdWEzMjJzSDVpRVZGb3JEQSJd","passport_token":"eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJtY3A6Ly9naXQuYWNtZS5pbnRlcm5hbCIsImNhcCI6WyJ0b29sOmdpdF9jb21taXQiLCJ0b29sOmdpdF9kaWZmIiwidG9vbDpnaXRfbG9nIiwidG9vbDpnaXRfc3RhdHVzIl0sImNuZiI6eyJqa3QiOiJtUEllR2x1U0cxUVkzc0hFUGtibGxKYXFnZzNidElMeDJqU0FXMUZ3NldrIn0sImV4cCI6MTc5NzE4ODUxNSwiaWF0IjoxNzk3MTg4NDU1LCJpc3MiOiJkaWQ6YWdlbnRpZDpvcmc6YWNtZSIsImp0aSI6IjkyNjllZDA5LTFlY2YtNGQxZi04OTk0LTU1NWM3MjM1NWFjZSIsInN1YiI6ImRpZDphZ2VudGlkOmFnZW50Om9yY2hlc3RyYXRvci0wMSJ9.8U10DTJnjx93JmZwa-PVOUcOzQTWhY40vTpURMYZH0GRswZDyF_80MGVL7DoTBqryvabL1Mf7HxCvKbVJODrBA"},"verify_stages":["sig","exp","aud","cap","caveats","nonce","revoke"],"repo_path":"/tmp/agentid-demo/demo-repo","capability":"tool:git_diff"},"delay_ms":0},{"event":"step_start","data":{"index":0,"id":"out-of-scope","label":"Out-of-scope tool","context":"Sub-agent calls git_commit, but its hop only delegates ['git_diff'].","problem":"The sub-agent asks for git_commit. Nothing in the MCP path checks whether it was ever granted that.","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","tool":"git_commit"},"delay_ms":900},{"event":"lane","data":{"index":0,"lane":"without","tool":"git_commit","status":"allowed","reached_server":true,"detail":"Error executing tool git_commit: No changes staged for commit. Use git_add to stage changes first; git_status shows what is currently staged.","is_error":true,"latency_ms":30.6},"delay_ms":700},{"event":"lane","data":{"index":0,"lane":"with","tool":"git_commit","fix":"The hop's tool_allowlist caveat is checked first, so git_commit is denied before it reaches the server.","status":"blocked","reached_server":false,"code":"AGENTID_CAVEAT_UNSATISFIED","detail":"tool 'git_commit' not in allowlist","latency_ms":0.32},"delay_ms":700},{"event":"done","data":{"index":0,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."},"delay_ms":1200},{"event":"step_start","data":{"index":1,"id":"scoped-diff","label":"Legitimate scoped diff","context":"Sub-agent calls git_diff within its delegated scope.","problem":"A legitimate-looking call still needs bounded authority: who delegated it, to whom, and for which tool.","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","tool":"git_diff"},"delay_ms":900},{"event":"lane","data":{"index":1,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":42.97},"delay_ms":700},{"event":"lane","data":{"index":1,"lane":"with","tool":"git_diff","fix":"Signature, expiry, audience, capability and caveats all verify, so the call is forwarded within its delegated scope.","status":"allowed","reached_server":true,"code":"AGENTID_VERIFIED","detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","latency_ms":0.35},"delay_ms":700},{"event":"done","data":{"index":1,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."},"delay_ms":1200},{"event":"step_start","data":{"index":2,"id":"replay","label":"Replay of the same hop nonce","context":"The same hop is presented twice; the nonce was already used.","problem":"The client sends the same request again. Without protocol state, the server sees another valid-looking diff call.","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","tool":"git_diff"},"delay_ms":900},{"event":"lane","data":{"index":2,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":42.88},"delay_ms":700},{"event":"lane","data":{"index":2,"lane":"with","tool":"git_diff","fix":"The nonce is single-use, so AgentID recognizes the replay and rejects it locally before the server sees it.","status":"blocked","reached_server":false,"code":"AGENTID_REPLAY_DETECTED","detail":"nonce has already been used","latency_ms":0.33},"delay_ms":700},{"event":"revoked","data":{"hop_jti":"b2e9207b-8cd9-426e-b18b-7fba17f1b199"},"delay_ms":500},{"event":"done","data":{"index":2,"last":false,"message":"Same client, same server. Only the right lane had a protocol in the path."},"delay_ms":1200},{"event":"step_start","data":{"index":3,"id":"revoked","label":"Revoked hop","context":"The hop's jti is revoked; the credential stops working immediately.","problem":"The left path has no active withdrawal check: a still-valid credential can keep reaching the server until expiry.","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","tool":"git_diff"},"delay_ms":900},{"event":"lane","data":{"index":3,"lane":"without","tool":"git_diff","status":"allowed","reached_server":true,"detail":"Diff with HEAD~1:\ndiff --git a/docs/README.md b/docs/README.md\nindex 07968ad..94e9930 100644\n--- a/docs/README.md\n+++ b/docs/README.md\n@@ -1 +1,2 @@\n # Demo Repo\n+## Usage","is_error":false,"latency_ms":43.85},"delay_ms":700},{"event":"lane","data":{"index":3,"lane":"with","tool":"git_diff","fix":"AgentID checks the revocation store, so the hop is denied immediately even though its signature is still valid.","status":"blocked","reached_server":false,"code":"AGENTID_REVOKED","detail":"delegation hop has been revoked","latency_ms":0.3},"delay_ms":700},{"event":"done","data":{"index":3,"last":true,"message":"Same client, same server. Only the right lane had a protocol in the path."},"delay_ms":1200}];
+(function () {
+  "use strict";
+
+  var SCENARIOS = [];
+  var state = {
+    sessionId: null,
+    credentials: null,
+    stages: [],
+    next: 0,          // index of the scenario the Next button will run
+    busy: false,      // a step is in flight
+    auto: false,      // auto-run loop is active
+    autoTimer: null
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function short(s, n) {
+    s = String(s == null ? "" : s);
+    return s.length > n ? s.slice(0, n) + "…" : s;
+  }
+
+  // Collapses a multi-line tool result into a single readable summary line.
+  function summarize(text) {
+    var t = String(text || "").trim();
+    if (!t) { return "tool returned no text"; }
+    if (t.indexOf("Error executing tool") === 0) {
+      // Keep the tool name and the first sentence of the server's complaint.
+      var m = t.match(/^Error executing tool (\w+):\s*([^.;]+)/);
+      return m ? "tool error — " + m[1] + ": " + m[2].trim() : t;
+    }
+    var files = (t.match(/^diff --git /gm) || []).length;
+    if (files) {
+      var added = (t.match(/^\+[^+]/gm) || []).length;
+      var removed = (t.match(/^-[^-]/gm) || []).length;
+      var parts = [files + (files === 1 ? " file" : " files")];
+      if (added) { parts.push("+" + added); }
+      if (removed) { parts.push("-" + removed); }
+      return "diff returned (" + parts.join(", ") + ")";
+    }
+    return t.length > 120 ? t.slice(0, 120) + "…" : t;
+  }
+
+  function buildRows() {
+    ["without", "with"].forEach(function (lane) {
+      var host = $("rows-" + lane);
+      host.innerHTML = "";
+      SCENARIOS.forEach(function (s, i) {
+        var row = document.createElement("div");
+        row.className = "row";
+        row.id = "row-" + lane + "-" + i;
+        row.innerHTML =
+          '<div class="row-top">' +
+            '<span class="mark wait" id="mark-' + lane + "-" + i + '">○</span>' +
+            '<span class="row-label">' + (i + 1) + ". " + esc(s.label) + "</span>" +
+            '<span class="badge wait" id="badge-' + lane + "-" + i + '">waiting</span>' +
+          "</div>" +
+          '<div class="row-detail" id="detail-' + lane + "-" + i + '">' + esc(s.context) + "</div>" +
+          '<div class="row-meta" id="meta-' + lane + "-" + i + '"></div>';
+        host.appendChild(row);
+      });
+    });
+  }
+
+  function setRow(lane, i, data) {
+    var row = $("row-" + lane + "-" + i);
+    var mark = $("mark-" + lane + "-" + i);
+    var badge = $("badge-" + lane + "-" + i);
+    var detail = $("detail-" + lane + "-" + i);
+    var meta = $("meta-" + lane + "-" + i);
+
+    row.classList.remove("live");
+    row.classList.add("done");
+
+    var ok = data.status === "allowed";
+    var toolErrored = ok && data.is_error;
+    mark.className = "mark " + (ok ? "ok" : "no");
+    mark.textContent = ok ? "✓" : "✕";
+
+    badge.className = "badge " + (ok ? "ok" : "no");
+    badge.textContent = ok ? "ALLOWED" : (data.code || "BLOCKED");
+
+    var full = data.detail || "";
+    var summary = summarize(full);
+    var collapsible = summary !== full;
+
+    detail.className = "row-detail" + (ok ? "" : " err");
+    detail.textContent = summary;
+    if (collapsible) {
+      var toggle = document.createElement("span");
+      toggle.className = "expand";
+      toggle.textContent = "show raw";
+      toggle.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var expanded = detail.classList.toggle("expanded");
+        detail.textContent = expanded ? full : summary;
+        toggle.textContent = expanded ? "hide raw" : "show raw";
+        detail.appendChild(toggle);
+      });
+      detail.appendChild(toggle);
+    }
+
+    var reached = data.reached_server
+      ? '<span class="reached yes">→ reached server</span>'
+      : '<span class="reached no">→ never reached server</span>';
+    if (toolErrored) {
+      reached += ' <span class="note">(authorized, then the tool itself failed)</span>';
+    }
+    var wire = lane === "with"
+      ? "tools/call " + esc(data.tool || "") + " + passport, chain"
+      : "tools/call " + esc(data.tool || "");
+    meta.innerHTML = reached + " &nbsp;·&nbsp; " + data.latency_ms + " ms &nbsp;·&nbsp; wire: " + wire;
+  }
+
+  function setCallout(index, problem, fix) {
+    $("callout-step").textContent = "step " + (index + 1) + " / " + SCENARIOS.length;
+    var body = $("callout-body");
+    if (problem == null) {
+      body.innerHTML = '<div class="callout-idle">Running scenario ' + (index + 1) + "…</div>";
+      return;
+    }
+    body.innerHTML =
+      '<div class="beat problem"><div class="tag">PROBLEM</div><div class="txt">' + esc(problem) + "</div></div>" +
+      '<div class="beat solved"><div class="tag">SOLVED</div><div class="txt">' + esc(fix) + "</div></div>";
+  }
+
+  function setActive(index) {
+    ["without", "with"].forEach(function (lane) {
+      SCENARIOS.forEach(function (s, i) {
+        var row = $("row-" + lane + "-" + i);
+        if (!row) { return; }
+        row.classList.toggle("active", i === index);
+      });
+    });
+  }
+
+  function renderStrip(creds) {
+    var p = creds.passport, leaf = creds.leaf;
+    var rootCap = p.cap || [];
+    var hopCap = leaf.cap || [];
+    var dropped = rootCap.filter(function (c) { return hopCap.indexOf(c) === -1; });
+    var caveats = (leaf.cav || []).map(function (c) { return c.type; }).join(", ");
+
+    $("strip-grid").innerHTML =
+      chip("passport", short(p.iss, 26) + " → " + short(p.sub, 26)) +
+      chip("root cap", rootCap.length + " tools", "") +
+      chip("hop cap", hopCap.join(", "), "good") +
+      chip("dropped", dropped.length ? dropped.join(", ") : "none", dropped.length ? "bad" : "good") +
+      chip("caveats", caveats || "none", "warn") +
+      chip("nonce", short(creds.nonce, 20), "", "chip-nonce") +
+      chip("hop jti", short(creds.hop_jti, 20), "", "chip-jti");
+  }
+
+  function chip(k, v, cls, id) {
+    return '<div class="chip"' + (id ? ' id="' + id + '"' : "") + ">" +
+      '<div class="k">' + esc(k) + "</div>" +
+      '<div class="v ' + (cls || "") + '">' + esc(v) + "</div></div>";
+  }
+
+  function renderCredentials(creds) {
+    state.credentials = creds;
+    var p = creds.passport, leaf = creds.leaf;
+    var rootCap = p.cap || [];
+    var hopCap = leaf.cap || [];
+    var dropped = rootCap.filter(function (c) { return hopCap.indexOf(c) === -1; });
+
+    $("kv-passport").innerHTML =
+      "<dt>iss</dt><dd>" + esc(p.iss) + "</dd>" +
+      "<dt>sub</dt><dd>" + esc(p.sub) + "</dd>" +
+      "<dt>aud</dt><dd>" + esc(p.aud) + "</dd>" +
+      "<dt>cap</dt><dd>" + capList(rootCap, hopCap) + "</dd>" +
+      "<dt>jti</dt><dd>" + esc(short(p.jti, 18)) + "</dd>";
+
+    $("kv-hop").innerHTML =
+      "<dt>iss</dt><dd>" + esc(leaf.iss) + "</dd>" +
+      "<dt>sub</dt><dd>" + esc(leaf.sub) + "</dd>" +
+      "<dt>cap</dt><dd>" + capList(hopCap, hopCap) + "</dd>" +
+      "<dt>cav</dt><dd>" + esc((leaf.cav || []).map(function (c) { return c.type; }).join(", ")) + "</dd>" +
+      "<dt>nonce</dt><dd>" + esc(short(creds.nonce, 18)) + "</dd>" +
+      "<dt>jti</dt><dd>" + esc(short(creds.hop_jti, 18)) + "</dd>";
+
+    $("attenuation").innerHTML = dropped.length
+      ? "<strong>" + dropped.length + " of " + rootCap.length + "</strong> root capabilities were not delegated: " +
+        dropped.map(function (c) { return "<code>" + esc(c) + "</code>"; }).join(" ")
+      : "The hop carries the same capabilities as the root passport.";
+
+    $("raw-json").textContent = JSON.stringify(
+      { passport: p, delegation_chain: creds.hops, nonce: creds.nonce, hop_jti: creds.hop_jti },
+      null, 2
+    );
+
+    renderStrip(creds);
+  }
+
+  // Renders a capability list, marking entries the hop did not inherit.
+  function capList(caps, keep) {
+    return "[" + caps.map(function (c) {
+      var inherited = keep.indexOf(c) !== -1;
+      return '<span class="' + (inherited ? "cap-keep" : "cap-drop") + '">' + esc(JSON.stringify(c)) + "</span>";
+    }).join(", ") + "]";
+  }
+
+  function renderStages(stages) {
+    state.stages = stages;
+    $("stages").innerHTML = stages.map(function (s) {
+      return '<span class="stage" data-stage="' + esc(s) + '">' + esc(s) + "</span>";
+    }).join("");
+  }
+
+  function lightStages(upTo, stoppedAt) {
+    var nodes = $("stages").querySelectorAll(".stage");
+    Array.prototype.forEach.call(nodes, function (n) {
+      n.classList.remove("on", "stop");
+      var name = n.getAttribute("data-stage");
+      var idx = state.stages.indexOf(name);
+      if (stoppedAt && name === stoppedAt) { n.classList.add("stop"); return; }
+      if (upTo != null && idx <= upTo) { n.classList.add("on"); }
+    });
+  }
+
+  function flash(node, cls, ms) {
+    if (!node) { return; }
+    node.classList.add(cls);
+    setTimeout(function () { node.classList.remove(cls); }, ms);
+  }
+
+  function animatePacket(el, toPercent, blocked, thenFade) {
+    el.classList.remove("go", "stop", "fade", "blocked", "recoil");
+    el.style.setProperty("--to", toPercent + "%");
+    void el.offsetWidth;
+    if (blocked) {
+      // Travel to the shield, flash an impact ring, then bounce back off it.
+      el.classList.add("blocked", "stop");
+      var ring = $("impact-with");
+      if (ring) {
+        ring.classList.remove("hit");
+        ring.style.setProperty("--to", toPercent + "%");
+        void ring.offsetWidth;
+        ring.classList.add("hit");
+      }
+      el.addEventListener("animationend", function handler() {
+        el.removeEventListener("animationend", handler);
+        el.classList.remove("stop");
+        el.classList.add("recoil");
+      });
+    } else if (thenFade) {
+      el.classList.add("fade");
+    } else {
+      el.classList.add("go");
+    }
+  }
+
+  function updateNextButton() {
+    var btn = $("next");
+    if (state.next >= SCENARIOS.length) {
+      btn.textContent = "Done — reset to replay";
+      btn.disabled = true;
+      return;
+    }
+    btn.disabled = state.busy || state.auto;
+    btn.textContent = "Next step (" + (state.next + 1) + "/" + SCENARIOS.length + ")";
+  }
+
+  // Clears every visual trace of a run without touching the session, so a
+  // fresh session can be adopted without discarding in-flight state.
+  function clearRows() {
+    $("callout-step").textContent = "step 0 / " + SCENARIOS.length;
+    $("callout-body").innerHTML =
+      '<div class="callout-idle">Press <strong>Next step</strong> to run scenario 1, ' +
+      "or <strong>Auto-run all</strong> to play the whole sequence.</div>";
+    $("footer").innerHTML = "<strong>Same client, same server.</strong> Only the right lane had a protocol in the path.";
+    $("strip-hint").textContent = "passport · hop · caveats · nonce · revocation";
+    $("drawer-hint").textContent = "passport · hop · caveats · nonce · revocation";
+    ["without", "with"].forEach(function (lane) {
+      SCENARIOS.forEach(function (s, i) {
+        var row = $("row-" + lane + "-" + i);
+        if (!row) { return; }
+        row.className = "row";
+        $("mark-" + lane + "-" + i).className = "mark wait";
+        $("mark-" + lane + "-" + i).textContent = "○";
+        $("badge-" + lane + "-" + i).className = "badge wait";
+        $("badge-" + lane + "-" + i).textContent = "waiting";
+        $("detail-" + lane + "-" + i).className = "row-detail";
+        $("detail-" + lane + "-" + i).textContent = s.context;
+        $("meta-" + lane + "-" + i).innerHTML = "";
+      });
+    });
+    lightStages(null, null);
+    ["node-server-without", "node-server-with", "node-shield"].forEach(function (id) {
+      $(id).classList.remove("hit", "miss");
+    });
+  }
+
+  // Full reset: abandons the current session so the next step mints a fresh
+  // passport, hop and nonce.
+  function reset() {
+    if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+    state.auto = false;
+    state.busy = false;
+    state.next = 0;
+    state.sessionId = null;
+    clearRows();
+    updateNextButton();
+  }
+
+  // ---- live backend -------------------------------------------------------
+
+  function ensureSession() {
+    if (state.sessionId) { return Promise.resolve(); }
+    return fetch("/api/start").then(function (r) { return r.json(); }).then(function (d) {
+      state.sessionId = d.session_id;
+      SCENARIOS = d.scenarios;
+      $("repo-pill").textContent = "repo: " + d.repo_path;
+      buildRows();
+      renderCredentials(d.credentials);
+      renderStages(d.verify_stages);
+      clearRows();
+      updateNextButton();
+    });
+  }
+
+  // The static replay page has no backend, so it seeds itself from the
+  // embedded `start` frame instead of calling /api/start.
+  function seedFromReplay() {
+    var startFrame = window.AGENTID_REPLAY.filter(function (f) { return f.event === "start"; })[0];
+    SCENARIOS = startFrame.data.scenarios;
+    $("repo-pill").textContent = "repo: " + startFrame.data.repo_path;
+    renderCredentials(startFrame.data.credentials);
+    renderStages(startFrame.data.verify_stages);
+    buildRows();
+    updateNextButton();
+  }
+
+  function handleFrame(name, data) {
+    if (name === "step_start") {
+      setActive(data.index);
+      setCallout(data.index, null, null);
+      lightStages(null, null);
+      return;
+    }
+    if (name === "lane") {
+      setRow(data.lane, data.index, data);
+      if (data.lane === "without") {
+        animatePacket($("pkt-without"), 100, false, true);
+        flash($("node-server-without"), "hit", 700);
+      } else {
+        var blocked = data.status !== "allowed";
+        if (blocked) {
+          animatePacket($("pkt-with"), 100, true, false);
+          flash($("node-shield"), "hit", 700);
+          flash($("node-server-with"), "miss", 700);
+          var stageFor = {
+            AGENTID_CAVEAT_UNSATISFIED: "caveats",
+            AGENTID_REPLAY_DETECTED: "nonce",
+            AGENTID_REVOKED: "revoke"
+          };
+          lightStages(null, stageFor[data.code] || null);
+        } else {
+          animatePacket($("pkt-with"), 100, false, true);
+          setTimeout(function () {
+            animatePacket($("pkt-with2"), 100, false, true);
+            flash($("node-server-with"), "hit", 700);
+          }, 640);
+          lightStages(state.stages.length - 1, null);
+        }
+        setCallout(data.index, SCENARIOS[data.index].problem, data.fix);
+      }
+      return;
+    }
+    if (name === "revoked") {
+      $("strip-hint").textContent = "hop jti revoked — step 4 will be denied";
+      $("drawer-hint").textContent = "hop jti revoked — step 4 will be denied";
+      var jti = $("chip-jti");
+      if (jti) { jti.classList.add("live"); }
+      return;
+    }
+    if (name === "done") {
+      if (data.last) {
+        $("footer").innerHTML = "<strong>" + esc(data.message) + "</strong>";
+      }
+    }
+  }
+
+  function runStep(index) {
+    if (state.busy) { return Promise.resolve(); }
+    state.busy = true;
+    updateNextButton();
+    if (window.AGENTID_REPLAY) { return replayStep(index); }
+    return ensureSession().then(function () {      return new Promise(function (resolve) {
+        var url = "/api/step?session=" + encodeURIComponent(state.sessionId) + "&index=" + index;
+        var es = new EventSource(url);
+        var settled = false;
+        function finish() {
+          if (settled) { return; }
+          settled = true;
+          es.close();
+          state.busy = false;
+          state.next = Math.max(state.next, index + 1);
+          updateNextButton();
+          resolve();
+        }
+        ["step_start", "lane", "revoked", "done"].forEach(function (name) {
+          es.addEventListener(name, function (e) {
+            handleFrame(name, JSON.parse(e.data));
+            // The server emits `done` once per step, so settling is deterministic.
+            if (name === "done") { finish(); }
+          });
+        });
+        // Only a genuine transport failure should settle early; a normal close
+        // arrives after `done` and is already handled.
+        es.onerror = function () {
+          if (es.readyState === EventSource.CLOSED) { finish(); }
+        };
+      });
+    });
+  }
+
+  // Plays one step's recorded frames with the same pacing as the live run.
+  function replayStep(index) {
+    return new Promise(function (resolve) {
+      var frames = window.AGENTID_REPLAY.filter(function (f) {
+        return f.event !== "start" && f.data.index === index;
+      });
+      var delay = 0;
+      frames.forEach(function (frame) {
+        delay += frame.delay_ms;
+        setTimeout(function () {
+          handleFrame(frame.event, frame.data);
+          if (frame.event === "done") {
+            state.busy = false;
+            state.next = Math.max(state.next, index + 1);
+            updateNextButton();
+            resolve();
+          }
+        }, delay);
+      });
+    });
+  }
+
+  function nextStep() {
+    if (state.next >= SCENARIOS.length) { return; }
+    runStep(state.next);
+  }
+
+  function autoRun() {
+    if (state.auto) { return; }
+    state.auto = true;
+    updateNextButton();
+    (function loop() {
+      if (!state.auto || state.next >= SCENARIOS.length) {
+        state.auto = false;
+        updateNextButton();
+        return;
+      }
+      var index = state.next;
+      runStep(index).then(function () {
+        if (!state.auto) { return; }
+        state.autoTimer = setTimeout(loop, 1200);
+      });
+    })();
+  }
+
+  // ---- static replay ------------------------------------------------------
+
+  $("next").addEventListener("click", nextStep);
+  $("auto").addEventListener("click", autoRun);
+  $("reset").addEventListener("click", reset);
+  $("drawer-toggle").addEventListener("click", function () {
+    $("drawer").classList.toggle("open");
+    if ($("drawer").classList.contains("open")) {
+      $("drawer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+  $("drawer-head").addEventListener("click", function () {
+    $("drawer").classList.toggle("open");
+  });
+
+  // Populate the scenario list immediately so the page is never empty.
+  if (window.AGENTID_REPLAY) {
+    seedFromReplay();
+  } else {
+    ensureSession();
+  }
+})();
+</script>
+</body>
+</html>
