@@ -5,9 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AgentID: local cryptographic identity and capability attenuation for multi-agent and MCP workflows.">
   <link rel="canonical" href="https://vaibhav161994.github.io/AgentID/">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
   <meta property="og:url" content="https://vaibhav161994.github.io/AgentID/">
   <meta property="og:title" content="AgentID — Cryptographic identity and delegation for AI agents">
   <meta property="og:description" content="Local cryptographic identity and capability attenuation for multi-agent and MCP workflows.">
+  <meta property="og:image" content="https://vaibhav161994.github.io/AgentID/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://vaibhav161994.github.io/AgentID/assets/social-preview.png">
   <title>AgentID — Cryptographic identity and delegation for AI agents</title>
   <style>
     :root { color-scheme: dark; --bg: #08111f; --panel: #101d31; --line: #263956; --text: #e7eef9; --muted: #9eb0c9; --blue: #60a5fa; --purple: #c084fc; --green: #34d399; --red: #fb7185; --surface: #0b1728; --surface-2: #07101d; --surface-3: #111f34; --surface-4: #14243b; --surface-5: #0d1a2c; --grid-line: rgba(71, 93, 120, .18); --node-stroke: #2c4a72; }
@@ -27,7 +34,11 @@
     main, header, footer { max-width: 1180px; margin: auto; padding: 0 28px; }
     header { padding-top: 0; padding-bottom: 42px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; border-bottom: 1px solid var(--line); }
-    .brand { color: var(--text); font-weight: 900; letter-spacing: -.03em; text-decoration: none; font-size: 1.15rem; flex: none; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-weight: 900; letter-spacing: -.03em; text-decoration: none; font-size: 1.15rem; flex: none; }
+    .brand img { display: block; width: 26px; height: 26px; }
+    .brand .brand-mark-light { display: none; }
+    [data-theme="light"] .brand .brand-mark-dark { display: none; }
+    [data-theme="light"] .brand .brand-mark-light { display: block; }
     .brand span { color: var(--blue); }
     .topnav { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; font-size: .9rem; min-width: 0; }
     .topnav a { color: var(--muted); text-decoration: none; }
@@ -246,7 +257,7 @@
 <body>
   <header>
     <nav class="topbar" aria-label="Primary">
-      <a class="brand" href="#top">Agent<span>ID</span></a>
+      <a class="brand" href="#top"><img class="brand-mark-dark" src="assets/logo-mark.png" alt="" width="26" height="26"><img class="brand-mark-light" src="assets/logo-mark-dark.png" alt="" width="26" height="26">Agent<span>ID</span></a>
       <div class="topnav">
         <a href="#introduction">Introduction</a>
         <a href="#architecture">Architecture</a>

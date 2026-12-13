@@ -1,4 +1,10 @@
+<div align="center">
+
+<img src="../../docs/assets/logo-mark.png" alt="AgentID" width="96">
+
 # MCP Secured Server Demo
+
+</div>
 
 A real [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 stdio server and client. The server's MCP request middleware calls

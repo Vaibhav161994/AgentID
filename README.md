@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/logo-mark.png" alt="AgentID" width="120">
+
 # AgentID
 
 **Vendor-neutral cryptographic identity, attestation, and delegation for AI agents.**

@@ -1,4 +1,10 @@
+<div align="center">
+
+<img src="../../docs/assets/logo-mark.png" alt="AgentID" width="96">
+
 # agentid-core (TypeScript)
+
+</div>
 
 Reference TypeScript / Node library for issuing and verifying **Agent Passports**
 and **Delegation Chains** as defined in [SPEC.md](../../SPEC.md).

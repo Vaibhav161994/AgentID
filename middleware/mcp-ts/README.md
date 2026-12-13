@@ -1,4 +1,10 @@
+<div align="center">
+
+<img src="../../docs/assets/logo-mark.png" alt="AgentID" width="96">
+
 # agentid-mcp (TypeScript)
+
+</div>
 
 Drop-in middleware for TypeScript MCP servers that verifies **AgentID** passports
 and enforces tool-level authorization **locally**, before a tool handler runs.

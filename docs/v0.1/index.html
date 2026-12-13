@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AgentID: local cryptographic identity and capability attenuation for multi-agent and MCP workflows.">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-180.png">
+  <meta property="og:title" content="AgentID v0.1 — Cryptographic identity and delegation for AI agents">
+  <meta property="og:description" content="AgentID v0.1: local cryptographic identity and capability attenuation for multi-agent and MCP workflows.">
+  <meta property="og:image" content="https://vaibhav161994.github.io/AgentID/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://vaibhav161994.github.io/AgentID/assets/social-preview.png">
   <title>AgentID — Cryptographic identity and delegation for AI agents</title>
   <style>
     :root { color-scheme: dark; --bg: #08111f; --panel: #101d31; --line: #263956; --text: #e7eef9; --muted: #9eb0c9; --blue: #60a5fa; --purple: #c084fc; --green: #34d399; --red: #fb7185; --surface: #0b1728; --surface-2: #07101d; --surface-3: #111f34; --surface-4: #14243b; --surface-5: #0d1a2c; --grid-line: rgba(71, 93, 120, .18); --node-stroke: #2c4a72; }
@@ -23,7 +32,11 @@
     main, header, footer { max-width: 1180px; margin: auto; padding: 0 28px; }
     header { padding-top: 0; padding-bottom: 42px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; border-bottom: 1px solid var(--line); }
-    .brand { color: var(--text); font-weight: 900; letter-spacing: -.03em; text-decoration: none; font-size: 1.15rem; flex: none; }
+    .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-weight: 900; letter-spacing: -.03em; text-decoration: none; font-size: 1.15rem; flex: none; }
+    .brand img { display: block; width: 26px; height: 26px; }
+    .brand .brand-mark-light { display: none; }
+    [data-theme="light"] .brand .brand-mark-dark { display: none; }
+    [data-theme="light"] .brand .brand-mark-light { display: block; }
     .brand span { color: var(--blue); }
     .topnav { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; font-size: .9rem; min-width: 0; }
     .topnav a { color: var(--muted); text-decoration: none; }
@@ -242,7 +255,7 @@
 <body>
   <header>
     <nav class="topbar" aria-label="Primary">
-      <a class="brand" href="#top">Agent<span>ID</span></a>
+      <a class="brand" href="#top"><img class="brand-mark-dark" src="../assets/logo-mark.png" alt="" width="26" height="26"><img class="brand-mark-light" src="../assets/logo-mark-dark.png" alt="" width="26" height="26">Agent<span>ID</span></a>
       <div class="topnav">
         <a href="#introduction">Introduction</a>
         <a href="#architecture">Architecture</a>
@@ -334,7 +347,7 @@ issuer.verify(passport, delegation, required_capability="billing:read")</code></
     <section id="architecture" aria-labelledby="flow-title">
       <div class="section-head"><div class="kicker">Architecture</div><h2 id="flow-title">One request, verified at the tool boundary</h2><p>The request carries the signed Passport and the complete signed delegation chain—not an untrusted permission list.</p></div>
       <figure class="diagram">
-        <img src="diagrams/agentid-ecosystem.svg" alt="AgentID ecosystem diagram: AI applications and agent runtimes use MCP and A2A to reach data sources and tools, while AgentID carries the signed Agent Passport and delegation chain that receiving verifiers check locally.">
+        <img src="../diagrams/agentid-ecosystem.svg" alt="AgentID ecosystem diagram: AI applications and agent runtimes use MCP and A2A to reach data sources and tools, while AgentID carries the signed Agent Passport and delegation chain that receiving verifiers check locally.">
         <figcaption>AgentID sits between the protocols that carry requests and the services that enforce policy. MCP and A2A move the request; AgentID supplies the verifiable identity and delegated authority. Source: <a href="https://github.com/Vaibhav161994/AgentID/blob/main/docs/diagrams/agentid-ecosystem.svg">docs/diagrams/agentid-ecosystem.svg</a></figcaption>
       </figure>
     </section>
