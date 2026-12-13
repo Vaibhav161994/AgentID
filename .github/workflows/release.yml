@@ -192,7 +192,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --notes-file release-notes.md \
-            dist/python/* dist/npm/*.tgz
+          release_args=(
+            "${GITHUB_REF_NAME}"
+            --title "${GITHUB_REF_NAME}"
+            --notes-file release-notes.md
+          )
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            release_args+=(--prerelease --latest=false)
+          else
+            release_args+=(--latest=true)
+          fi
+          gh release create "${release_args[@]}" dist/python/* dist/npm/*.tgz
