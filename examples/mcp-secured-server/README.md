@@ -29,8 +29,14 @@ no database or network service.
 | `sql_read` without passport | Denied (`AGENTID_MALFORMED`) |
 | Delegated `sql_read` with `tool_allowlist` caveat | Allowed |
 | Delegated `sql_write` outside caveat | Denied (`AGENTID_CAVEAT_UNSATISFIED`) |
+| Request with a revoked `jti` (v0.2) | Denied (`AGENTID_REVOKED`) |
+| Reused `nonce` (v0.2) | Denied (`AGENTID_REPLAY_DETECTED`) |
+| High-risk capability without proof-of-possession (v0.2) | Denied (`AGENTID_PROOF_OF_POSSESSION_REQUIRED`) |
 
 This is a local integration example, **not production-ready**: the client
 supplies the public keys to its own server subprocess. A deployed server must
 obtain trusted issuer keys independently, secure its transport, and handle
-credential lifecycle, replay protection, and operational policy separately.
+credential lifecycle and operational policy separately. The v0.2 middleware
+provides local-first revocation, nonce replay protection, optional
+proof-of-possession, and an audit sink, but revocation-list distribution and
+key discovery remain out of scope.

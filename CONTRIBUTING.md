@@ -19,7 +19,6 @@ python -m venv .venv
 python -m pip install -e './sdks/python[dev]' -e './middleware/mcp-python[dev]' build
 (cd sdks/python && python -m pytest tests)
 (cd middleware/mcp-python && python -m pytest tests)
-python examples/multi-agent-a2a/demo.py
 python -m build sdks/python --outdir sdks/python/dist
 python -m build middleware/mcp-python --outdir middleware/mcp-python/dist
 

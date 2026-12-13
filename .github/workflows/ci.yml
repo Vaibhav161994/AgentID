@@ -28,8 +28,6 @@ jobs:
       - name: Test Python middleware
         working-directory: middleware/mcp-python
         run: python -m pytest tests
-      - name: Run A2A demo
-        run: python examples/multi-agent-a2a/demo.py
       - name: Build Python distributions
         run: |
           python -m build sdks/python --outdir sdks/python/dist

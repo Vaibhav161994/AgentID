@@ -3,7 +3,12 @@
 **Vendor-neutral cryptographic identity, attestation, and delegation for AI agents (MCP & A2A).**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Spec: v0.1](https://img.shields.io/badge/spec-v0.1-informational.svg)](SPEC.md)
+[![Spec: v0.2](https://img.shields.io/badge/spec-v0.2-informational.svg)](SPEC.md)
+
+**📖 Documentation site: <https://vaibhav161994.github.io/AgentID/>** — start here
+for the protocol overview, quickstart, and the interactive Mission Control demo.
+The site has a version switcher (v0.2 latest, v0.1 archived). Come back to this
+repository when you want to read or run the code.
 
 AgentID gives agents a local, verifiable identity and a way to delegate authority
 that **narrows at every hop** — so a verifier can enforce least privilege
@@ -107,7 +112,7 @@ except AgentIDError as error:
     print(error.code.value)  # AGENTID_CAPABILITY_DENIED
 ```
 
-For the complete runnable demonstration, use [examples/quickstart.py](examples/quickstart.py).
+For the complete runnable demonstration, use the [MCP secured server example](examples/mcp-secured-server/README.md).
 
 ## Quickstart (Python)
 
@@ -115,15 +120,12 @@ The published package can be installed in a clean environment with:
 
 ```bash
 python -m pip install agentid-core
-python examples/quickstart.py
 ```
 
-The example prints one allowed read and one denied write:
-
-```text
-allowed: did:agentid:agent:worker -> tool:sql_read
-denied: AGENTID_CAPABILITY_DENIED
-```
+The [MCP secured server example](examples/mcp-secured-server/README.md) is the
+end-to-end walkthrough: it issues a Passport, delegates a narrower grant, and
+runs a real MCP stdio server and client that allow an in-scope call and deny an
+out-of-scope one.
 
 A cold cache or slower network will take longer. This is a usability observation,
 not a benchmark of verification latency.
@@ -223,7 +225,7 @@ AgentID/
 ├── ARCHITECTURE.md             # high-level design and trust boundaries
 ├── RUNTIME_CONSTRUCTS.md       # runtime and deployment checklist
 ├── THREAT_MODEL.md             # security goals and limitations
-├── SPEC.md                     # v0.1 wire protocol & crypto spec
+├── SPEC.md                     # v0.2 wire protocol & crypto spec
 ├── CHANGELOG.md                # release history
 ├── RELEASING.md                # how packages are versioned and published
 ├── docs/
@@ -238,24 +240,17 @@ AgentID/
 │   ├── mcp-python/             # agentid-mcp (Python)
 │   └── mcp-ts/                 # agentid-mcp (TypeScript)
 └── examples/
-    ├── multi-agent-a2a/        # delegation chain attenuation demo
-    ├── mcp-secured-server/     # MCP tool authorization demo
-    └── visual-demo/           # interactive visual explainer
+    └── mcp-secured-server/     # end-to-end MCP tool authorization demo
 ```
 
-## Run the demos
+## Run the demo
 
-Open [`docs/index.html`](docs/index.html) in a browser for the full documentation
-site, including the playable **Mission Control** demo of passport issuance,
-delegation attenuation, and local verification at the MCP boundary. It
-illustrates predefined outcomes; the examples below perform real cryptographic
-verification.
+The hosted documentation site — <https://vaibhav161994.github.io/AgentID/> —
+includes the playable **Mission Control** demo of passport issuance, delegation
+attenuation, and local verification at the MCP boundary. It illustrates
+predefined outcomes; the example below performs real cryptographic verification.
 
 ```bash
-# A2A delegation attenuation
-cd sdks/python && pip install -e . && cd ../..
-python examples/multi-agent-a2a/demo.py
-
 # Real MCP stdio server and client (Python 3.10+)
 python3.12 -m venv examples/mcp-secured-server/.venv
 examples/mcp-secured-server/.venv/bin/python -m pip install -e ./sdks/python -e ./middleware/mcp-python -e './examples/mcp-secured-server[test]'
@@ -282,11 +277,13 @@ cd middleware/mcp-ts && npm install && npm test
 
 ## Status
 
-**Pre-release, not production-ready.** The v0.1 draft protocol, reference SDKs,
+**Pre-release, not production-ready.** The v0.2 draft protocol, reference SDKs,
 and MCP authorization helpers are under active development. Keys in the examples
-are generated in memory; key distribution, revocation, replay prevention, and
-proof-of-possession for callers are not provided. A signed passport alone is a
-bearer credential: keep it confidential, use TLS for transport, and do not use
-these examples to guard production data. No independent security audit or
-latency benchmark has been completed. See [SPEC.md](SPEC.md) for protocol details
-and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. See [ARCHITECTURE.md](ARCHITECTURE.md) for the HLD, [RUNTIME_CONSTRUCTS.md](RUNTIME_CONSTRUCTS.md) for deployment requirements, and [THREAT_MODEL.md](THREAT_MODEL.md) for security boundaries. Release history is in [CHANGELOG.md](CHANGELOG.md); the publishing process is in [RELEASING.md](RELEASING.md).
+are generated in memory; key distribution is not provided. v0.2 adds local-first
+revocation, per-request nonce replay protection, optional proof-of-possession,
+argument-level and egress/data-class caveats, and a delegation audit trail, but
+revocation lists must still be distributed out of band and no independent
+security audit or latency benchmark has been completed. A signed passport alone
+is a bearer credential: keep it confidential, use TLS for transport, and do not
+use these examples to guard production data. See [SPEC.md](SPEC.md) for protocol
+details and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. See [ARCHITECTURE.md](ARCHITECTURE.md) for the HLD, [RUNTIME_CONSTRUCTS.md](RUNTIME_CONSTRUCTS.md) for deployment requirements, and [THREAT_MODEL.md](THREAT_MODEL.md) for security boundaries. Release history is in [CHANGELOG.md](CHANGELOG.md); the publishing process is in [RELEASING.md](RELEASING.md).
