@@ -7,10 +7,12 @@ import {
   Caveat,
   DelegationChain,
   ErrorCode,
+  NonceStore,
   Passport,
+  RevocationStore,
   generateKeyPair,
 } from "agentid-core";
-import { AgentIDMiddleware, ToolPolicy, extractCredentials } from "../src/index.js";
+import { AgentIDMiddleware, AuditRecord, ToolPolicy, extractCredentials } from "../src/index.js";
 
 const AUDIENCE = "mcp://tools.acme.internal";
 
@@ -215,4 +217,110 @@ test("guard wrapper authorizes before handler", () => {
   assert.equal(subject, "did:agentid:agent:orchestrator-01");
 
   assert.throws(() => handler({}));
+});
+
+// -- v2 enforcement -------------------------------------------------------
+
+test("middleware denies revoked passport", () => {
+  const { passport, keyring } = setup();
+  const revocationStore = new RevocationStore();
+  revocationStore.add(passport.jti);
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read" } },
+    revocationStore,
+  });
+  const decision = mw.authorize({ tool: "sql_read", headers: { "X-Agent-Passport": passport.token! } });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.code, ErrorCode.REVOKED);
+});
+
+test("middleware blocks replayed nonce", () => {
+  const { passport, keyring } = setup();
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read" } },
+    nonceStore: new NonceStore(),
+  });
+  const headers = { "X-Agent-Passport": passport.token! };
+  assert.ok(mw.authorize({ tool: "sql_read", headers, context: { nonce: "n-1" } }).allowed);
+  const replay = mw.authorize({ tool: "sql_read", headers, context: { nonce: "n-1" } });
+  assert.equal(replay.allowed, false);
+  assert.equal(replay.code, ErrorCode.REPLAY_DETECTED);
+});
+
+test("middleware requires nonce when store present", () => {
+  const { passport, keyring } = setup();
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read" } },
+    nonceStore: new NonceStore(),
+  });
+  const decision = mw.authorize({ tool: "sql_read", headers: { "X-Agent-Passport": passport.token! } });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.code, ErrorCode.MALFORMED);
+});
+
+test("middleware enforces argument caveats", () => {
+  const { passport, orchestrator, keyring } = setup();
+  const chain = DelegationChain.start(passport, {
+    delegatee: "did:agentid:agent:orchestrator-01",
+    capabilities: ["tool:sql_read"],
+    privateKey: orchestrator.privateKey,
+    caveats: [{ type: "allowed_tables", value: ["invoices"] }],
+  });
+  const mw = makeMiddleware(keyring);
+  const headers = { "X-Agent-Passport": passport.token!, "X-Delegation-Chain": chain.toHeader() };
+
+  assert.ok(mw.authorize({ tool: "sql_read", headers, context: { tables: ["invoices"] } }).allowed);
+  const denied = mw.authorize({ tool: "sql_read", headers, context: { tables: ["invoices", "secrets"] } });
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.code, ErrorCode.CAVEAT_UNSATISFIED);
+});
+
+test("middleware proof of possession", () => {
+  const { passport, keyring } = setup();
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read", requireProofOfPossession: true } },
+    proofOfPossession: () => false,
+  });
+  const decision = mw.authorize({ tool: "sql_read", headers: { "X-Agent-Passport": passport.token! } });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.code, ErrorCode.PROOF_OF_POSSESSION_INVALID);
+});
+
+test("middleware audit trail", () => {
+  const { passport, keyring } = setup();
+  const records: AuditRecord[] = [];
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read" } },
+    auditSink: (record) => records.push(record),
+  });
+
+  mw.authorize({ tool: "sql_read", headers: { "X-Agent-Passport": passport.token! } });
+  mw.authorize({ tool: "sql_read" });
+
+  assert.equal(records.length, 2);
+  assert.ok(records[0].allowed);
+  assert.equal(records[0].subject, "did:agentid:agent:orchestrator-01");
+  assert.equal(records[1].allowed, false);
+  assert.equal(records[1].code, ErrorCode.MALFORMED);
+});
+
+test("middleware audit sink errors are ignored", () => {
+  const { passport, keyring } = setup();
+  const mw = new AgentIDMiddleware({
+    resolveKey: (iss) => keyring[iss],
+    audience: AUDIENCE,
+    policies: { sql_read: { capability: "tool:sql_read" } },
+    auditSink: () => { throw new Error("sink down"); },
+  });
+  assert.ok(mw.authorize({ tool: "sql_read", headers: { "X-Agent-Passport": passport.token! } }).allowed);
 });

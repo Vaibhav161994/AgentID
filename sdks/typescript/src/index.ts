@@ -44,7 +44,15 @@ export {
 export { AgentIDError, ErrorCode } from "./errors.js";
 export { Passport, audienceList } from "./passport.js";
 export type { Audience, IssueOptions, PassportClaims, VerifyOptions } from "./passport.js";
+export {
+  DEFAULT_TTL_SECONDS,
+  NonceStore,
+  RevocationList,
+  RevocationStore,
+  recommendedTtl,
+} from "./revocation.js";
+export type { RevocationListClaims } from "./revocation.js";
 export { verifyRequest } from "./verifier.js";
 export type { KeyResolver, VerificationResult, VerifyRequestOptions } from "./verifier.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";

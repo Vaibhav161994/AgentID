@@ -227,6 +227,7 @@ class DelegationChain:
         audience: Optional[str] = None,
         now: Optional[int] = None,
         clock_skew: int = 60,
+        passport_caveats: Optional[List[Caveat]] = None,
     ) -> Hop:
         """Verify the whole chain against a root passport.
 
@@ -237,6 +238,9 @@ class DelegationChain:
             audience: If given, every hop ``aud`` MUST include it.
             now: Optional current time override (for tests).
             clock_skew: Allowed clock skew in seconds.
+            passport_caveats: Caveats attached to the root passport, if any.
+                Used to enforce that hop caveats are a strict superset of the
+                parent's (SPEC.md §5.2, v2).
 
         Returns:
             The final (most attenuated) hop.
@@ -253,6 +257,7 @@ class DelegationChain:
         parent_jti = passport.jti
         parent_sub = passport.sub
         parent_iat = passport.iat
+        parent_caveats = list(passport_caveats or [])
         final_hop = None
         if not _timestamp_valid(clock_skew) or not 0 <= clock_skew <= 300:
             raise AgentIDError(ErrorCode.MALFORMED, "invalid clock skew")
@@ -283,6 +288,9 @@ class DelegationChain:
                 raise AgentIDError(
                     ErrorCode.ATTENUATION_VIOLATION, "capabilities expand across hops"
                 )
+            # v2: caveats are additive. A hop MUST NOT remove or weaken a parent
+            # caveat, so the parent's caveats must be a subset of the child's.
+            _check_caveat_subset(parent_caveats, verified.cav, index)
             if verified.iat < parent_iat - clock_skew:
                 raise AgentIDError(ErrorCode.CHAIN_BROKEN, "hop predates its parent")
             if verified.iat > current + clock_skew:
@@ -303,6 +311,7 @@ class DelegationChain:
             parent_jti = verified.jti
             parent_sub = verified.sub
             parent_iat = verified.iat
+            parent_caveats = list(verified.cav)
             final_hop = verified
             self.hops[index] = verified
 
@@ -320,3 +329,25 @@ class DelegationChain:
 
     def __len__(self) -> int:
         return len(self.hops)
+
+
+def _caveat_key(caveat: Caveat) -> str:
+    import json
+
+    return json.dumps(caveat.to_dict(), sort_keys=True, separators=(",", ":"))
+
+
+def _check_caveat_subset(parent: List[Caveat], child: List[Caveat], index: int) -> None:
+    """Enforce that a hop's caveats are a superset of its parent's (SPEC.md §5.2).
+
+    Caveats are additive: a hop may add caveats but must not drop or weaken an
+    inherited one. We compare by canonical form, so a re-encoded but identical
+    caveat still counts as present.
+    """
+    child_keys = {_caveat_key(c) for c in child}
+    for caveat in parent:
+        if _caveat_key(caveat) not in child_keys:
+            raise AgentIDError(
+                ErrorCode.ATTENUATION_VIOLATION,
+                f"hop {index} drops or weakens an inherited caveat",
+            )

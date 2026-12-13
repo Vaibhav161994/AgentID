@@ -6,6 +6,7 @@ import { CaveatContext, evaluateCaveats } from "./caveats.js";
 import { DelegationChain, HopClaims } from "./chain.js";
 import { AgentIDError, ErrorCode } from "./errors.js";
 import { Passport } from "./passport.js";
+import { NonceStore, RevocationStore } from "./revocation.js";
 
 /** Maps an issuer id to its Ed25519 public key. */
 export type KeyResolver = (issuer: string) => KeyObject;
@@ -20,6 +21,14 @@ export interface VerifyRequestOptions {
   now?: number;
   clockSkew?: number;
   ignoreUnknownCaveats?: boolean;
+  /** Optional local cache of revoked ids (SPEC.md §9). */
+  revocationStore?: RevocationStore;
+  /** Optional replay guard; records the request nonce and rejects repeats. */
+  nonceStore?: NonceStore;
+  /** If true, the caller must prove possession of the passport holder key. */
+  requireProofOfPossession?: boolean;
+  /** Returns true when the caller proves possession of the holder key. */
+  proofOfPossession?: (passportToken: string) => boolean;
 }
 
 /** The outcome of a successful verification. */
@@ -60,6 +69,21 @@ export function verifyRequest(options: VerifyRequestOptions): VerificationResult
     clockSkew: options.clockSkew,
   });
 
+  // 3b. Revocation: reject a revoked passport before doing more work.
+  if (options.revocationStore?.isRevoked(passport.jti)) {
+    throw new AgentIDError(ErrorCode.REVOKED, "passport has been revoked");
+  }
+
+  // 3c. Proof of possession: a signed passport alone is a bearer credential.
+  if (options.requireProofOfPossession) {
+    if (options.proofOfPossession?.(options.passportToken) !== true) {
+      throw new AgentIDError(
+        ErrorCode.PROOF_OF_POSSESSION_INVALID,
+        "caller did not prove possession of the holder key",
+      );
+    }
+  }
+
   let chain: DelegationChain | undefined;
   let finalHop: HopClaims | undefined;
   let capabilities = [...passport.cap];
@@ -76,12 +100,30 @@ export function verifyRequest(options: VerifyRequestOptions): VerificationResult
     });
     capabilities = [...finalHop.cap];
 
+    // 4b. Revocation: reject a revoked hop.
+    if (options.revocationStore) {
+      for (const hop of chain.hops) {
+        if (options.revocationStore.isRevoked(hop.jti)) {
+          throw new AgentIDError(ErrorCode.REVOKED, "delegation hop has been revoked");
+        }
+      }
+    }
+
     // 5. Caveat evaluation across all hops.
     evaluateCaveats(chain.effectiveCaveats(), {
       request: options.requestContext,
       now: current,
       ignoreUnknown: options.ignoreUnknownCaveats,
     });
+  }
+
+  // 5b. Replay guard: record the request nonce and reject a repeat.
+  if (options.nonceStore) {
+    const nonce = options.requestContext?.nonce;
+    if (typeof nonce !== "string" || nonce.length === 0) {
+      throw new AgentIDError(ErrorCode.MALFORMED, "request is missing a nonce");
+    }
+    options.nonceStore.checkAndRecord(nonce, { now: current });
   }
 
   // 6. Capability check.

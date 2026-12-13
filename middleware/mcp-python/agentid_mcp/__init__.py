@@ -22,13 +22,14 @@ Example::
         raise PermissionError(decision.error)
 """
 
-from .middleware import AgentIDMiddleware, Decision, ToolPolicy
+from .middleware import AgentIDMiddleware, AuditRecord, Decision, ToolPolicy
 from .transport import extract_credentials
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AgentIDMiddleware",
+    "AuditRecord",
     "Decision",
     "ToolPolicy",
     "extract_credentials",

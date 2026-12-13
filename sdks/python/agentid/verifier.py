@@ -16,6 +16,7 @@ from .caveats import evaluate_caveats
 from .chain import DelegationChain, Hop
 from .errors import AgentIDError, ErrorCode
 from .passport import Passport
+from .revocation import NonceStore, RevocationStore
 
 #: Callable that maps an issuer id to its Ed25519 public key.
 KeyResolver = Callable[[str], Ed25519PublicKey]
@@ -46,6 +47,10 @@ def verify_request(
     now: Optional[int] = None,
     clock_skew: int = 60,
     ignore_unknown_caveats: bool = False,
+    revocation_store: Optional[RevocationStore] = None,
+    nonce_store: Optional[NonceStore] = None,
+    require_proof_of_possession: bool = False,
+    proof_of_possession: Optional[Callable[[str], bool]] = None,
 ) -> VerificationResult:
     """Verify a passport (and optional delegation chain) for a request.
 
@@ -62,6 +67,14 @@ def verify_request(
         now: Optional current time override (for tests).
         clock_skew: Allowed clock skew in seconds.
         ignore_unknown_caveats: If True, unknown caveat types are skipped.
+        revocation_store: Optional local cache of revoked ids (SPEC.md §9). When
+            provided, the passport and every hop ``jti`` are checked against it.
+        nonce_store: Optional replay guard. When provided, the request nonce is
+            recorded and a repeat presentation is rejected.
+        require_proof_of_possession: If True, the caller must prove possession of
+            the passport holder key (``cnf.jkt``) via ``proof_of_possession``.
+        proof_of_possession: Callable that returns True when the caller proves
+            possession of the holder key for the given passport.
 
     Returns:
         A :class:`VerificationResult` describing the effective authority.
@@ -82,6 +95,18 @@ def verify_request(
         clock_skew=clock_skew,
     )
 
+    # 3b. Revocation: reject a revoked passport before doing more work.
+    if revocation_store is not None and revocation_store.is_revoked(passport.jti):
+        raise AgentIDError(ErrorCode.REVOKED, "passport has been revoked")
+
+    # 3c. Proof of possession: a signed passport alone is a bearer credential.
+    if require_proof_of_possession:
+        if proof_of_possession is None or proof_of_possession(passport_token) is not True:
+            raise AgentIDError(
+                ErrorCode.PROOF_OF_POSSESSION_INVALID,
+                "caller did not prove possession of the holder key",
+            )
+
     chain: Optional[DelegationChain] = None
     final_hop: Optional[Hop] = None
     capabilities = list(passport.cap)
@@ -98,6 +123,12 @@ def verify_request(
         )
         capabilities = list(final_hop.cap)
 
+        # 4b. Revocation: reject a revoked hop.
+        if revocation_store is not None:
+            for hop in chain.hops:
+                if revocation_store.is_revoked(hop.jti):
+                    raise AgentIDError(ErrorCode.REVOKED, "delegation hop has been revoked")
+
         # 5. Caveat evaluation across all hops.
         evaluate_caveats(
             chain.effective_caveats(),
@@ -105,6 +136,13 @@ def verify_request(
             now=current,
             ignore_unknown=ignore_unknown_caveats,
         )
+
+    # 5b. Replay guard: record the request nonce and reject a repeat.
+    if nonce_store is not None:
+        nonce = (request_context or {}).get("nonce")
+        if not isinstance(nonce, str) or not nonce:
+            raise AgentIDError(ErrorCode.MALFORMED, "request is missing a nonce")
+        nonce_store.check_and_record(nonce, now=current)
 
     # 6. Capability check.
     if required_capability is not None and required_capability not in capabilities:

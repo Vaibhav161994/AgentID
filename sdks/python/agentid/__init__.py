@@ -35,18 +35,29 @@ from .crypto import (
 )
 from .errors import AgentIDError, ErrorCode
 from .passport import Passport
+from .revocation import (
+    DEFAULT_TTL_SECONDS,
+    NonceStore,
+    RevocationList,
+    RevocationStore,
+    recommended_ttl,
+)
 from .verifier import VerificationResult, verify_request
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AgentIDError",
     "Caveat",
+    "DEFAULT_TTL_SECONDS",
     "DelegationChain",
     "ErrorCode",
     "Hop",
     "KNOWN_CAVEAT_TYPES",
+    "NonceStore",
     "Passport",
+    "RevocationList",
+    "RevocationStore",
     "VerificationResult",
     "__version__",
     "b64url_decode",
@@ -54,6 +65,7 @@ __all__ = [
     "canonical_json",
     "decode_jws_unverified",
     "evaluate_caveats",
+    "recommended_ttl",
     "sign_jws",
     "thumbprint",
     "verify_jws",

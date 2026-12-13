@@ -159,3 +159,94 @@ def test_guard_decorator(passport, keyring):
 
     with pytest.raises(PermissionError):
         handler({"q": "select 1"})
+
+
+# -- v2 enforcement -------------------------------------------------------
+
+
+def test_middleware_denies_revoked_passport(passport, keyring):
+    from agentid import RevocationStore
+
+    store = RevocationStore()
+    store.add(passport.jti)
+    mw = make_middleware(keyring, revocation_store=store)
+    decision = mw.authorize(tool="sql_read", headers={"X-Agent-Passport": passport.token})
+    assert not decision.allowed
+    assert decision.code == ErrorCode.REVOKED.value
+
+
+def test_middleware_blocks_replayed_nonce(passport, keyring):
+    from agentid import NonceStore
+
+    mw = make_middleware(keyring, nonce_store=NonceStore())
+    headers = {"X-Agent-Passport": passport.token}
+    first = mw.authorize(tool="sql_read", headers=headers, context={"nonce": "n-1"})
+    assert first.allowed
+    replay = mw.authorize(tool="sql_read", headers=headers, context={"nonce": "n-1"})
+    assert not replay.allowed
+    assert replay.code == ErrorCode.REPLAY_DETECTED.value
+
+
+def test_middleware_requires_nonce_when_store_present(passport, keyring):
+    from agentid import NonceStore
+
+    mw = make_middleware(keyring, nonce_store=NonceStore())
+    decision = mw.authorize(tool="sql_read", headers={"X-Agent-Passport": passport.token})
+    assert not decision.allowed
+    assert decision.code == ErrorCode.MALFORMED.value
+
+
+def test_middleware_enforces_argument_caveats(passport, keys, keyring):
+    _, orchestrator = keys
+    chain = DelegationChain.start(
+        parent=passport,
+        delegatee="did:agentid:agent:orchestrator-01",
+        capabilities=["tool:sql_read"],
+        private_key=orchestrator,
+        caveats=[Caveat("allowed_tables", ["invoices"])],
+    )
+    mw = make_middleware(keyring)
+    headers = {"X-Agent-Passport": passport.token, "X-Delegation-Chain": chain.to_header()}
+
+    allowed = mw.authorize(tool="sql_read", headers=headers, context={"tables": ["invoices"]})
+    assert allowed.allowed
+
+    denied = mw.authorize(
+        tool="sql_read", headers=headers, context={"tables": ["invoices", "secrets"]}
+    )
+    assert not denied.allowed
+    assert denied.code == ErrorCode.CAVEAT_UNSATISFIED.value
+
+
+def test_middleware_proof_of_possession(passport, keyring):
+    policies = {"sql_read": ToolPolicy(capability="tool:sql_read", require_proof_of_possession=True)}
+    mw = AgentIDMiddleware(
+        resolve_key=keyring.get,
+        audience=AUDIENCE,
+        policies=policies,
+        proof_of_possession=lambda token: False,
+    )
+    decision = mw.authorize(tool="sql_read", headers={"X-Agent-Passport": passport.token})
+    assert not decision.allowed
+    assert decision.code == ErrorCode.PROOF_OF_POSSESSION_INVALID.value
+
+
+def test_middleware_audit_trail(passport, keyring):
+    records = []
+    mw = make_middleware(keyring, audit_sink=records.append)
+
+    mw.authorize(tool="sql_read", headers={"X-Agent-Passport": passport.token})
+    mw.authorize(tool="sql_read")
+
+    assert len(records) == 2
+    assert records[0].allowed and records[0].subject == "did:agentid:agent:orchestrator-01"
+    assert not records[1].allowed and records[1].code == ErrorCode.MALFORMED.value
+
+
+def test_middleware_audit_sink_errors_are_ignored(passport, keyring):
+    def boom(record):
+        raise RuntimeError("sink down")
+
+    mw = make_middleware(keyring, audit_sink=boom)
+    decision = mw.authorize(tool="sql_read", headers={"X-Agent-Passport": passport.token})
+    assert decision.allowed

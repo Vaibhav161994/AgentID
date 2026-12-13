@@ -1,6 +1,6 @@
 # AgentID Architecture
 
-Status: **Draft for v0.1 alpha**
+Status: **Draft for v0.2 alpha**
 
 This document describes the reference architecture for AgentID. It explains the
 trust boundaries and request flow; it does not define additional wire behavior.
@@ -88,11 +88,13 @@ provided fields must not be treated as proof of server approval or identity.
 - Tool handlers are protected only when every invocation passes through the
   middleware.
 - A valid bearer passport does not prove that the current process possesses a
-  private key unless a separate proof-of-possession protocol is added.
+  private key unless proof-of-possession is enabled (SPEC §10.2).
 
-## Non-goals in v0.1
+## Non-goals in v0.2
 
 The alpha does not provide a control plane, key discovery, key rotation,
-revocation propagation, replay storage, proof-of-possession, TLS, or an
-independent security audit. These are deployment responsibilities or future
-protocol work, not properties implied by a valid signature.
+revocation-list distribution, TLS, or an independent security audit. v0.2 adds
+local-first revocation, replay storage, and proof-of-possession, but revocation
+lists must still be distributed out of band and these remain deployment
+responsibilities or future protocol work, not properties implied by a valid
+signature.

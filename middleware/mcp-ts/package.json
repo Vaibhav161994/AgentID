@@ -1,6 +1,6 @@
 {
   "name": "agentid-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drop-in MCP middleware that verifies AgentID passports and enforces tool-level authorization.",
   "license": "MIT",
   "repository": {

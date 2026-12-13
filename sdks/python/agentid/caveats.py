@@ -12,7 +12,23 @@ from .chain import Caveat
 from .errors import AgentIDError, ErrorCode
 
 #: Caveat types understood by this implementation.
-KNOWN_CAVEAT_TYPES = frozenset({"tool_allowlist", "max_calls", "time_window", "region"})
+KNOWN_CAVEAT_TYPES = frozenset(
+    {
+        "tool_allowlist",
+        "max_calls",
+        "time_window",
+        "region",
+        # v2: argument-level attenuation (bind the call, not just the tool name).
+        "allowed_tables",
+        "max_rows",
+        "record_scope",
+        # v2: egress / data-class restriction (block exfiltration via another tool).
+        "data_class",
+        "egress_allow",
+        # v2: replay protection (per-request nonce).
+        "nonce",
+    }
+)
 
 
 def evaluate_caveats(
@@ -87,6 +103,143 @@ def evaluate_caveats(
                 raise AgentIDError(
                     ErrorCode.CAVEAT_UNSATISFIED, f"region {actual!r} != required {required!r}"
                 )
+
+        elif caveat.type == "allowed_tables":
+            _evaluate_allowed_tables(caveat.value, ctx)
+
+        elif caveat.type == "max_rows":
+            _evaluate_max_rows(caveat.value, ctx)
+
+        elif caveat.type == "record_scope":
+            _evaluate_record_scope(caveat.value, ctx)
+
+        elif caveat.type == "data_class":
+            _evaluate_data_class(caveat.value, ctx)
+
+        elif caveat.type == "egress_allow":
+            _evaluate_egress_allow(caveat.value, ctx)
+
+        elif caveat.type == "nonce":
+            _evaluate_nonce(caveat.value, ctx)
+
+
+def _evaluate_allowed_tables(value: Any, ctx: Dict[str, Any]) -> None:
+    """Bind a read to a set of tables (SPEC.md §5.3, argument-level).
+
+    The request must declare the tables it touches in ``ctx["tables"]``; every
+    requested table must be in the allowlist. A request that touches no declared
+    tables fails closed, so a caller cannot omit the binding.
+    """
+    if not isinstance(value, list) or not value or any(not _nonempty_string(t) for t in value):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid allowed_tables")
+    requested = ctx.get("tables")
+    if not isinstance(requested, list) or not requested or any(
+        not _nonempty_string(t) for t in requested
+    ):
+        raise AgentIDError(
+            ErrorCode.CAVEAT_UNSATISFIED, "request does not declare tables it touches"
+        )
+    allowed = set(value)
+    for table in requested:
+        if table not in allowed:
+            raise AgentIDError(
+                ErrorCode.CAVEAT_UNSATISFIED, f"table {table!r} not in allowed_tables"
+            )
+
+
+def _evaluate_max_rows(value: Any, ctx: Dict[str, Any]) -> None:
+    """Cap the number of rows a read may return (SPEC.md §5.3)."""
+    if not _nonnegative_integer(value) or value == 0:
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid max_rows")
+    requested = ctx.get("rows")
+    if not _nonnegative_integer(requested):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "request does not declare a row count")
+    if requested > value:
+        raise AgentIDError(
+            ErrorCode.CAVEAT_UNSATISFIED, f"requested {requested} rows exceeds max_rows {value}"
+        )
+
+
+def _evaluate_record_scope(value: Any, ctx: Dict[str, Any]) -> None:
+    """Bind a read to a record scope, e.g. a single customer id (SPEC.md §5.3).
+
+    ``value`` is a mapping of scope key to allowed value(s). The request must
+    declare each scope key in ``ctx["scope"]`` with a matching value.
+    """
+    if not isinstance(value, dict) or not value:
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid record_scope")
+    scope = ctx.get("scope")
+    if not isinstance(scope, dict):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "request does not declare a record scope")
+    for key, allowed in value.items():
+        if not _nonempty_string(key):
+            raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid record_scope key")
+        allowed_values = allowed if isinstance(allowed, list) else [allowed]
+        if not allowed_values or any(not _nonempty_string(a) for a in allowed_values):
+            raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid record_scope value")
+        actual = scope.get(key)
+        if not _nonempty_string(actual) or actual not in allowed_values:
+            raise AgentIDError(
+                ErrorCode.CAVEAT_UNSATISFIED, f"record scope {key!r} out of bounds"
+            )
+
+
+def _evaluate_data_class(value: Any, ctx: Dict[str, Any]) -> None:
+    """Restrict the data classes a capability may return (SPEC.md §5.3).
+
+    The request declares the data classes it will emit in ``ctx["data_classes"]``;
+    every emitted class must be permitted. This blocks an authorized read from
+    being exfiltrated through a tool that emits a disallowed class.
+    """
+    if not isinstance(value, list) or not value or any(not _nonempty_string(d) for d in value):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid data_class")
+    emitted = ctx.get("data_classes")
+    if not isinstance(emitted, list) or not emitted or any(
+        not _nonempty_string(d) for d in emitted
+    ):
+        raise AgentIDError(
+            ErrorCode.CAVEAT_UNSATISFIED, "request does not declare emitted data classes"
+        )
+    permitted = set(value)
+    for data_class in emitted:
+        if data_class not in permitted:
+            raise AgentIDError(
+                ErrorCode.CAVEAT_UNSATISFIED, f"data class {data_class!r} not permitted"
+            )
+
+
+def _evaluate_egress_allow(value: Any, ctx: Dict[str, Any]) -> None:
+    """Restrict where a capability's results may flow (SPEC.md §5.3).
+
+    ``value`` is the set of permitted egress destinations. The request declares
+    its destination in ``ctx["destination"]``; a destination outside the set is
+    denied, so a read cannot be piped into an unauthorized sink.
+    """
+    if not isinstance(value, list) or not value or any(not _nonempty_string(d) for d in value):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid egress_allow")
+    destination = ctx.get("destination")
+    if not _nonempty_string(destination):
+        raise AgentIDError(
+            ErrorCode.CAVEAT_UNSATISFIED, "request does not declare an egress destination"
+        )
+    if destination not in set(value):
+        raise AgentIDError(
+            ErrorCode.CAVEAT_UNSATISFIED, f"egress destination {destination!r} not permitted"
+        )
+
+
+def _evaluate_nonce(value: Any, ctx: Dict[str, Any]) -> None:
+    """Require a per-request nonce and reject a replay (SPEC.md §5.3).
+
+    The caveat carries the expected nonce; the request must present the same
+    nonce in ``ctx["nonce"]``. Replay detection across requests is enforced by
+    :class:`agentid.revocation.NonceStore`, which the verifier consults.
+    """
+    if not _nonempty_string(value):
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "invalid nonce caveat")
+    presented = ctx.get("nonce")
+    if not _nonempty_string(presented) or presented != value:
+        raise AgentIDError(ErrorCode.CAVEAT_UNSATISFIED, "nonce mismatch")
 
 
 def _nonempty_string(value: Any) -> bool:

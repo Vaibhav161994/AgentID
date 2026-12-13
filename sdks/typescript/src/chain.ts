@@ -42,6 +42,8 @@ export interface ChainVerifyOptions {
   audience?: string;
   now?: number;
   clockSkew?: number;
+  /** Caveats attached to the root passport, if any (SPEC.md §5.2, v2). */
+  passportCaveats?: Caveat[];
 }
 
 /** An ordered list of hops, from the root grant to the latest delegation. */
@@ -174,6 +176,7 @@ export class DelegationChain {
     let parentJti = options.passport.jti;
     let parentSub = options.passport.sub;
     let parentIat = options.passport.iat;
+    let parentCaveats: Caveat[] = options.passportCaveats ?? [];
     let finalHop: HopClaims | undefined;
     if (!timestampValid(skew) || skew < 0 || skew > 300) {
       throw new AgentIDError(ErrorCode.MALFORMED, "invalid clock skew");
@@ -215,6 +218,8 @@ export class DelegationChain {
           "capabilities expand across hops",
         );
       }
+      // v2: caveats are additive. A hop MUST NOT remove or weaken a parent caveat.
+      checkCaveatSubset(parentCaveats, hop.cav, index);
       if (hop.iat < parentIat - skew) {
         throw new AgentIDError(ErrorCode.CHAIN_BROKEN, "hop predates its parent");
       }
@@ -236,6 +241,7 @@ export class DelegationChain {
       parentJti = hop.jti;
       parentSub = hop.sub;
       parentIat = hop.iat;
+      parentCaveats = hop.cav;
       finalHop = hop;
       this.hops[index] = hop;
     }
@@ -255,5 +261,28 @@ export class DelegationChain {
 
   get length(): number {
     return this.hops.length;
+  }
+}
+
+function caveatKey(caveat: Caveat): string {
+  return JSON.stringify(caveat, Object.keys(caveat).sort());
+}
+
+/**
+ * Enforce that a hop's caveats are a superset of its parent's (SPEC.md §5.2).
+ *
+ * Caveats are additive: a hop may add caveats but must not drop or weaken an
+ * inherited one. Comparison is by canonical form, so a re-encoded but identical
+ * caveat still counts as present.
+ */
+function checkCaveatSubset(parent: Caveat[], child: Caveat[], index: number): void {
+  const childKeys = new Set(child.map(caveatKey));
+  for (const caveat of parent) {
+    if (!childKeys.has(caveatKey(caveat))) {
+      throw new AgentIDError(
+        ErrorCode.ATTENUATION_VIOLATION,
+        `hop ${index} drops or weakens an inherited caveat`,
+      );
+    }
   }
 }

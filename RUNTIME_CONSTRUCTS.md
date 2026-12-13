@@ -1,6 +1,6 @@
 # AgentID Runtime Constructs
 
-Status: **Draft for v0.1 alpha**
+Status: **Draft for v0.2 alpha**
 
 This checklist describes the objects and services needed to run AgentID. A
 passport and delegation chain are cryptographic data structures; the surrounding

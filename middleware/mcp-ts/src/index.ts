@@ -24,6 +24,7 @@
 
 export { AgentIDMiddleware } from "./middleware.js";
 export type {
+  AuditRecord,
   AuthorizeOptions,
   Decision,
   MiddlewareOptions,
@@ -38,4 +39,4 @@ export {
 } from "./transport.js";
 export type { Credentials, ExtractOptions } from "./transport.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
